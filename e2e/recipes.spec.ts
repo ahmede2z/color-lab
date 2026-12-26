@@ -233,3 +233,13 @@ test('screens fit a narrow window', async ({ page, url, api }) => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   }
 })
+
+test('Settings stays in reach on a long recipe', async ({ page, url, api }) => {
+  await api.english()
+  const { id } = await api.add('recipes', paste('Long', { preparationNotes: 'x' }))
+  await page.goto(`${url}/recipes/${id}`)
+  const settings = page.getByRole('navigation').getByRole('link', { name: 'Settings' })
+  await expect(settings).toBeInViewport()
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+  await expect(settings).toBeInViewport()
+})

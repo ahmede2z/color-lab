@@ -5,7 +5,7 @@ ColorLab is a bilingual (Arabic and English) color formulation and printing-past
 - [Product requirements](docs/PRD.md)
 - [Design](docs/superpowers/specs/2026-12-26-colorlab-design.md)
 
-Stage 1 of 5 is built: the starter, the welcome, navigation, both languages and saved settings. Recipes come in stage 2.
+Stages 1 and 2 of 5 are built: the starter, both languages, materials, suppliers, color formulations, printing-paste recipes, calculations and the recipe library. Color references, fabrics, version comparison and documents come in later stages.
 
 ## Develop
 
@@ -23,7 +23,7 @@ Open <http://127.0.0.1:5173/?launch=1>. Development data is saved in `data/`, wh
 | Command | Checks |
 |---|---|
 | `npm run typecheck` | Types |
-| `npm test` | File saving and the local helper |
+| `npm test` | Calculations, file saving and the local helper |
 | `npm run test:e2e` | The app in a browser |
 | `npm run check:package` | The finished zip; run `npm run package` first |
 
