@@ -55,6 +55,16 @@ try {
   assert.equal(saved.status, 200)
   assert.match(await readFile(path.join(folder, 'data', 'settings.json'), 'utf8'), /"language": "en"/)
 
+  const uploaded = await fetch(`${url}/api/documents`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/octet-stream', 'x-file-name': encodeURIComponent('نشرة فنية.pdf') },
+    body: 'sheet',
+  })
+  assert.equal(uploaded.status, 201)
+  const { id } = await uploaded.json()
+  assert.equal(await (await fetch(`${url}/api/documents/${id}/files/1`)).text(), 'sheet')
+  assert.equal(await readFile(path.join(folder, 'data', 'documents', id, 'files', '0001-نشرة فنية.pdf'), 'utf8'), 'sheet')
+
   const second = launch(folder)
   assert.equal(await limit(second.exited, 'second start'), 0, 'a second start should finish without an error')
   assert.equal((await fetch(`${url}/api/health`)).status, 200)
