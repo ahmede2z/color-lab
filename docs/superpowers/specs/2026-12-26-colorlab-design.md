@@ -1,6 +1,6 @@
 # ColorLab design
 
-Status: waiting for approval
+Status: approved 2026-12-26
 Source of truth: [PRD](../../PRD.md). If this document and the PRD disagree, the PRD wins.
 
 Items marked **(call)** were chosen by the developer, not stated in the PRD or by the owner.
