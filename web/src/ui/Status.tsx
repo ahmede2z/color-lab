@@ -7,9 +7,10 @@ export function LoadStatus({ load }: { load: Loaded<unknown> }) {
   const { t } = useI18n()
   if (!load.error) return <p className="lead">{t('loading')}</p>
   const code = load.error instanceof ApiError ? load.error.code : ''
+  const problem = code === 'not-found' ? 'recordMissing' : code === 'damaged' ? 'recordDamaged' : code === 'restart-needed' ? 'restartNeeded' : 'loadFailed'
   return (
     <div className="notice" role="alert">
-      <p>{t(code === 'not-found' ? 'recordMissing' : code === 'damaged' ? 'recordDamaged' : 'loadFailed')}</p>
+      <p>{t(problem)}</p>
       <button className="button small" onClick={load.reload}>{t('reload')}</button>
     </div>
   )

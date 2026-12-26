@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify'
+import type { BackupList } from '../shared/backups.ts'
 import type { CollectionName } from '../shared/records.ts'
 import { backupFolder, BackupStore, dateText, RestoreInterruptedError } from './backup.ts'
 import { DATA_FORMAT } from './data-folder.ts'
@@ -34,7 +35,7 @@ async function exportRecords(stores: RecordStore<CollectionName>[], now: Date) {
 export function addBackupRoutes(app: FastifyInstance, dataDir: string, gate: Gate, stores: RecordStore<CollectionName>[]) {
   const backups = new BackupStore(dataDir)
 
-  app.get('/api/backups', async () => ({ ...(await backups.list()), folder: backupFolder(dataDir) }))
+  app.get('/api/backups', async (): Promise<BackupList> => ({ ...(await backups.list()), folder: backupFolder(dataDir) }))
 
   app.post('/api/backups', async (_request, reply) =>
     reply.code(201).send(await gate.exclusive(() => backups.create('manual'))))

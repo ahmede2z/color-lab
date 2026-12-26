@@ -24,3 +24,7 @@ export function formatChange(change: number, format: (value: number) => string) 
   if (!/[1-9]/.test(size)) return size
   return `${change > 0 ? '+' : '−'}${size}`
 }
+
+/** The size of a file or folder, such as 1.2 MB. */
+export const formatSize = (bytes: number) =>
+  bytes < 1024 ? `${bytes} B` : bytes < 1024 ** 2 ? `${(bytes / 1024).toFixed(0)} KB` : `${(bytes / 1024 ** 2).toFixed(1)} MB`

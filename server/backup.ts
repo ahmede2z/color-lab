@@ -5,6 +5,7 @@ import path from 'node:path'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { z } from 'zod'
+import { backupReasons, type Backup, type BackupReason } from '../shared/backups.ts'
 import {
   DATA_FORMAT, finishInterruptedRestore, NewerDataError, prepareData, readFormat, replacedFolder, restoringFolder,
 } from './data-folder.ts'
@@ -14,15 +15,12 @@ import { NotFoundError } from './records.ts'
 const contentsSchema = z.array(z.object({ path: z.string(), size: z.number().int().nonnegative(), sha256: z.string() }))
 const manifestSchema = z.object({
   createdAt: z.iso.datetime(),
-  reason: z.enum(['manual', 'before-update', 'before-restore']),
+  reason: z.enum(backupReasons),
   formatVersion: z.number().int().positive(),
   contents: contentsSchema,
 })
 type Contents = z.infer<typeof contentsSchema>
 type Manifest = z.infer<typeof manifestSchema>
-
-export type BackupReason = Manifest['reason']
-export type Backup = { name: string; createdAt: string; reason: BackupReason; formatVersion: number; files: number; bytes: number }
 
 export class DamagedBackupError extends Error {
   constructor(name: string) {
