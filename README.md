@@ -34,3 +34,9 @@ npm run package
 ```
 
 This creates `release/ColorLab/` and `release/ColorLab.zip`. The zip includes its own copy of Node.js, so the user installs nothing. It never includes a `data` folder. License notices for all bundled software are collected into `app/THIRD-PARTY-LICENSES.txt`; the build stops if one is missing.
+
+## Publish a release
+
+1. Create a draft release on GitHub with a new tag, such as `v0.2.0`.
+2. In Actions, run **Release ZIP** and enter that tag. It runs every test on Windows and attaches `ColorLab.zip` to the draft.
+3. Publish the draft.

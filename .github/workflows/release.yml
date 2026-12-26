@@ -1,0 +1,35 @@
+# Builds and tests ColorLab.zip on Windows, then attaches it to a release that already exists, usually a draft.
+# Start it from the Actions tab and enter the release's tag.
+name: Release ZIP
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of the release, such as v0.1.0
+        required: true
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run test:e2e
+      - run: npm run package
+      - run: npm run check:package
+      - name: Attach ColorLab.zip to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          sha256sum release/ColorLab.zip | tee -a "$GITHUB_STEP_SUMMARY"
+          gh release upload "$TAG" release/ColorLab.zip --clobber
