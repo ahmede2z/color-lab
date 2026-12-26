@@ -1,7 +1,7 @@
 // Builds release/ColorLab (ready to run) and release/ColorLab.zip (ready to send).
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { build } from 'esbuild'
 
@@ -49,11 +49,20 @@ async function getNode() {
 const node = await getNode()
 
 // Only the program is replaced. A data folder left by trying the release is never touched.
-await rm(app, { recursive: true, force: true })
 await mkdir(app, { recursive: true })
+// Windows locks node.exe while ColorLab is open, so an identical one is left in place.
+const program = path.join(app, 'node.exe')
+const isSame = await Promise.all([readFile(node.program), readFile(program)]).then(([a, b]) => a.equals(b), () => false)
+if (!isSame) {
+  // First, so that a locked file stops the build before anything else is removed.
+  await rm(program, { force: true }).catch(() => {
+    throw new Error('ColorLab is open from the release folder. Close it, then run this again.')
+  })
+  await cp(node.program, program)
+}
+await Promise.all((await readdir(app)).filter((name) => name !== 'node.exe').map((name) => rm(path.join(app, name), { recursive: true, force: true })))
 await Promise.all([
   cp('dist/web', path.join(app, 'web'), { recursive: true }),
-  cp(node.program, path.join(app, 'node.exe')),
   writeFile(path.join(app, 'NODE-LICENSE.txt'), node.license),
   cp('launcher/Start ColorLab.cmd', path.join(folder, 'Start ColorLab.cmd')),
   cp('launcher/READ ME FIRST.txt', path.join(folder, 'READ ME FIRST.txt')),

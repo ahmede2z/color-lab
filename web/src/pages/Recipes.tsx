@@ -4,6 +4,8 @@ import { recipeKinds } from '../../../shared/records.ts'
 import { matches } from '../../../shared/search.ts'
 import { listRecords } from '../api.ts'
 import { useI18n } from '../i18n.tsx'
+import { Help } from '../ui/Help.tsx'
+import { searchFields } from '../searchFields.ts'
 import { formatDate, kindNames, pasteLabel } from '../labels.ts'
 import { SearchBox, useFilters } from '../ui/SearchBox.tsx'
 import { DamagedFiles, LoadStatus } from '../ui/Status.tsx'
@@ -44,7 +46,7 @@ export function RecipeSection({ kind }: { kind: RecipeKind }) {
   return (
     <>
       <div className="record-header">
-        <h1>{t(isColor ? 'formulation' : 'paste')}</h1>
+        <h1>{t(isColor ? 'formulation' : 'paste')}</h1><Help of={kind === 'color' ? 'formulation' : 'paste'} />
         <div className="record-actions">
           <Link className="button primary" to={isColor ? '/formulation/new' : '/paste/new'}>{t(isColor ? 'newFormulation' : 'newPaste')}</Link>
         </div>
@@ -68,18 +70,16 @@ export function RecipeLibrary() {
   const used = (read: (recipe: RecipeData) => string) =>
     [...new Set(recipes.map(read).filter((text) => text.trim() !== ''))].sort((a, b) => a.localeCompare(b))
   const [kind, paste, fabric] = [filters.get('kind'), filters.get('paste'), filters.get('fabric')]
+  const fields = searchFields(t)
   const found = recipes.filter((recipe) =>
     (!kind || recipe.kind === kind)
     && (!paste || recipe.pasteType === paste)
     && (!fabric || recipe.fabric.name === fabric)
-    && matches(filters.get('q'), [
-      recipe.name, recipe.reference, recipe.target.name, recipe.fabric.name, pasteLabel(t, recipe.pasteType),
-      ...recipe.ingredients.flatMap(({ material }) => [material.name, material.code, material.supplier]),
-    ]))
+    && matches(filters.get('q'), fields.recipes(recipe)))
 
   return (
     <>
-      <h1>{t('recipes')}</h1>
+      <div className="record-header"><h1>{t('recipes')}</h1><Help of="recipes" /></div>
       <p className="lead">{t('recipesAbout')}</p>
       {!load.data ? <LoadStatus load={load} /> : (
         <section>

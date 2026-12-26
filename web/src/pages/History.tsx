@@ -3,6 +3,8 @@ import type { RecipeData, Stored } from '../../../shared/records.ts'
 import { matches } from '../../../shared/search.ts'
 import { listRecords } from '../api.ts'
 import { useI18n } from '../i18n.tsx'
+import { Help } from '../ui/Help.tsx'
+import { searchFields } from '../searchFields.ts'
 import { formatDate } from '../labels.ts'
 import { SearchBox, useFilters } from '../ui/SearchBox.tsx'
 import { DamagedFiles, LoadStatus } from '../ui/Status.tsx'
@@ -16,10 +18,11 @@ export function History() {
   const load = useLoad(() => listRecords('recipes'))
   const recipes = newestFirst(load.data?.records ?? [])
   const show = filters.get('show')
+  const fields = searchFields(t)
   const found = recipes.filter((recipe) =>
     (show !== 'copies' || (recipe.origin && !recipe.adjustment))
     && (show !== 'adjustments' || recipe.adjustment)
-    && matches(filters.get('q'), [recipe.name, recipe.reference, recipe.target.name, recipe.fabric.name, recipe.origin?.name ?? '']))
+    && matches(filters.get('q'), fields.recipes(recipe)))
 
   function activity(recipe: Stored<RecipeData>) {
     const source = recipe.origin && t(recipe.adjustment ? 'activityAdjusted' : 'activityCopy', { name: `\u2068${recipe.origin.name}\u2069` })
@@ -30,7 +33,7 @@ export function History() {
   return (
     <>
       <div className="record-header">
-        <h1>{t('history')}</h1>
+        <h1>{t('history')}</h1><Help of="history" />
         <div className="record-actions"><Link className="button" to="/compare">{t('compareRecipes')}</Link></div>
       </div>
       <p className="lead">{t('historyAbout')}</p>

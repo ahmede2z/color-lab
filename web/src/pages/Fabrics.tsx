@@ -5,6 +5,8 @@ import type { FabricData, RecipeData, Stored, SupplierData } from '../../../shar
 import { matches, searchKey } from '../../../shared/search.ts'
 import { getRecord, listRecords } from '../api.ts'
 import { useI18n } from '../i18n.tsx'
+import { Help } from '../ui/Help.tsx'
+import { searchFields } from '../searchFields.ts'
 import { TextField } from '../ui/fields.tsx'
 import { SearchBox, useFilters } from '../ui/SearchBox.tsx'
 import { DocumentPanel } from '../ui/DocumentPanel.tsx'
@@ -21,13 +23,12 @@ export function Fabrics() {
   const [fabrics, suppliers] = load.data ?? []
   const supplierName = (id: string | null) => suppliers?.records.find((supplier) => supplier.id === id)?.name ?? ''
   const records = (fabrics?.records ?? []).toSorted((a, b) => a.name.localeCompare(b.name))
-  const found = records.filter((record) => matches(filters.get('q'), [
-    record.name, record.composition, record.unprintedColor, record.reference, supplierName(record.supplierId), record.characteristics, record.notes,
-  ]))
+  const fields = searchFields(t, suppliers?.records)
+  const found = records.filter((record) => matches(filters.get('q'), fields.fabrics(record)))
   return (
     <>
       <div className="record-header">
-        <h1>{t('fabrics')}</h1>
+        <h1>{t('fabrics')}</h1><Help of="fabrics" />
         <div className="record-actions"><Link className="button primary" to="/fabrics/new">{t('newFabric')}</Link></div>
       </div>
       <p className="lead">{t('fabricsAbout')}</p>

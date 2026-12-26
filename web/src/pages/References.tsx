@@ -5,6 +5,8 @@ import { colorSystems, type ColorSystem, type RecipeData, type ReferenceData, ty
 import { matches, searchKey } from '../../../shared/search.ts'
 import { getRecord, listRecords } from '../api.ts'
 import { useI18n } from '../i18n.tsx'
+import { Help } from '../ui/Help.tsx'
+import { searchFields } from '../searchFields.ts'
 import { systemNames } from '../labels.ts'
 import { ColorField, readColor, Swatch } from '../ui/color.tsx'
 import { Field, TextField } from '../ui/fields.tsx'
@@ -22,11 +24,11 @@ export function References() {
   const records = (load.data?.records ?? []).toSorted((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }))
   const system = filters.get('system')
   const found = records.filter((record) =>
-    (!system || record.system === system) && matches(filters.get('q'), [record.code, record.name, record.notes]))
+    (!system || record.system === system) && matches(filters.get('q'), searchFields(t).references(record)))
   return (
     <>
       <div className="record-header">
-        <h1>{t('references')}</h1>
+        <h1>{t('references')}</h1><Help of="references" />
         <div className="record-actions"><Link className="button primary" to="/references/new">{t('newReference')}</Link></div>
       </div>
       <p className="lead">{t('guaranteeNote')}</p>

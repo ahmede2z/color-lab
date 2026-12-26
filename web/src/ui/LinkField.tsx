@@ -1,14 +1,16 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { findLinked, recordTitle, type Link as RecordLink } from '../../../shared/links.ts'
+import type { HelpKey } from '../help.ts'
 import { useI18n } from '../i18n.tsx'
 import { TextField } from './fields.tsx'
 
 type Linkable = { id: string; code?: string; name?: string }
 
 /** A text box that connects to a saved record when the text matches one, and offers to save it when it does not. */
-export function LinkField<T extends Linkable>({ label, value, onChange, records, address, suggestions, hint, addLabel, onAdd, show }: {
+export function LinkField<T extends Linkable>({ label, help, value, onChange, records, address, suggestions, hint, addLabel, onAdd, show }: {
   label: string
+  help?: HelpKey
   value: RecordLink
   onChange(value: RecordLink): void
   records: T[]
@@ -38,7 +40,7 @@ export function LinkField<T extends Linkable>({ label, value, onChange, records,
 
   return (
     <TextField
-      label={label} value={value.name} suggestions={[...records.map(recordTitle), ...suggestions]}
+      label={label} help={help} value={value.name} suggestions={[...records.map(recordTitle), ...suggestions]}
       onChange={(name) => onChange({ id: findLinked({ id: null, name }, records)?.id ?? null, name })}
       hint={linked ? <span className="linked">{show?.(linked)}<Link to={`${address}/${linked.id}`}>{t('open')}</Link></span>
         : value.name.trim() !== '' && !value.id ? (

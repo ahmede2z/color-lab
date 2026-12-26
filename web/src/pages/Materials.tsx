@@ -2,6 +2,8 @@ import { Link } from 'react-router'
 import { matches } from '../../../shared/search.ts'
 import { listRecords } from '../api.ts'
 import { useI18n } from '../i18n.tsx'
+import { Help } from '../ui/Help.tsx'
+import { searchFields } from '../searchFields.ts'
 import { categoryLabel } from '../labels.ts'
 import { SearchBox, useFilters } from '../ui/SearchBox.tsx'
 import { DamagedFiles, LoadStatus } from '../ui/Status.tsx'
@@ -27,14 +29,15 @@ export function Materials() {
   const records = (materials?.records ?? []).toSorted((a, b) => a.name.localeCompare(b.name))
   const categories = [...new Set(records.map((record) => record.category).filter(Boolean))]
   const category = filters.get('category')
+  const fields = searchFields(t, suppliers?.records)
   const found = records.filter((record) =>
     (!category || record.category === category)
-    && matches(filters.get('q'), [record.name, record.code, categoryLabel(t, record.category), supplierName(record.supplierId), record.notes, record.characteristics]))
+    && matches(filters.get('q'), fields.materials(record)))
 
   return (
     <>
       <div className="record-header">
-        <h1>{t('materials')}</h1>
+        <h1>{t('materials')}</h1><Help of="materials" />
         <div className="record-actions"><Link className="button primary" to="/materials/new">{t('newMaterial')}</Link></div>
       </div>
       <MaterialTabs current="materials" />

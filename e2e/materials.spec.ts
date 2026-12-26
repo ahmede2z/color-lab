@@ -27,7 +27,7 @@ test('add a material with a new supplier, then find and edit it', async ({ page,
   expect(await api.list('suppliers')).toHaveLength(1)
 
   await page.getByRole('navigation').getByRole('link', { name: 'Materials' }).click()
-  const search = page.getByRole('searchbox')
+  const search = page.getByRole('main').getByRole('searchbox')
   await search.fill('delta')
   await expect(page.getByRole('link', { name: 'Orange pigment' })).toBeVisible()
   await search.fill('blue')

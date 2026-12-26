@@ -15,7 +15,7 @@ export function ColorField({ value, onChange }: { value: string; onChange(value:
   const { t } = useI18n()
   const color = readColor(value)
   return (
-    <Field label={t('screenColor')} hint={t('screenColorHint')}>
+    <Field label={t('screenColor')} help="screenColor" hint={t('screenColorHint')}>
       {(id) => (
         <div className="color-field">
           <Swatch large color={color ?? null} />

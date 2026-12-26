@@ -43,13 +43,14 @@ export function VersionPage() {
         <h1 dir="auto">{recipe.name}</h1>
         <div className="record-actions">
           {!isCurrent && <Link className="button" to={compareAddress(id, recipe.revision, id, current.revision)}>{t('compareWithCurrent')}</Link>}
+          <Link className="button" to={sheetAddress(id, recipe.revision)}>{t('preparationSheet')}</Link>
           <Link className="button primary" to={`${newRecipeAddress(recipe.kind)}?from=${id}&version=${recipe.revision}`}>{t('useVersion')}</Link>
         </div>
       </div>
       <p className="lead">{t(kindNames[recipe.kind])} · {t('version', { revision: recipe.revision })} · {formatDate(recipe.updatedAt, language)}</p>
       <p className="notice version-note">{!isCurrent && `${t('oldVersion')} `}<Link to={`/recipes/${id}`}>{t('openCurrent')}</Link></p>
       <dl className="details">
-        {details.filter(([, value]) => value.trim() !== '').map(([label, value]) => <div key={label}><dt>{label}</dt><dd dir="auto">{value}</dd></div>)}
+        {details.filter(([, value]) => value.trim() !== '').map(([label, value]) => <div key={label}><dt>{label}</dt><dd><bdi>{value}</bdi></dd></div>)}
       </dl>
       <section>
         <h2>{t('ingredients')}</h2>
@@ -76,7 +77,7 @@ export function VersionPage() {
       {recipe.results.length > 0 && (
         <section>
           <h2>{t('results')}</h2>
-          <dl className="details">{recipe.results.map((result) => <div key={result.key}><dt><bdi>{result.date}</bdi></dt><dd dir="auto">{result.text}</dd></div>)}</dl>
+          <dl className="details">{recipe.results.map((result) => <div key={result.key}><dt><bdi>{result.date}</bdi></dt><dd><bdi>{result.text}</bdi></dd></div>)}</dl>
         </section>
       )}
     </>
@@ -85,5 +86,7 @@ export function VersionPage() {
 
 const weightText = (weight: number | null, recipe: RecipeData) => (weight === null ? '–' : formatWeight(weight, recipe.unit))
 const shareText = (share: number | null) => (share === null ? '–' : formatShare(share))
+
+export const sheetAddress = (id: string, revision: number) => `/recipes/${id}/versions/${revision}/prepare`
 
 export const compareAddress = (a: string, av: number, b: string, bv: number) => `/compare?a=${a}&av=${av}&b=${b}&bv=${bv}`

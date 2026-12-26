@@ -78,7 +78,7 @@ Windows may show a security warning the first time, because the starter is not s
 | Materials | Colorants, bases, pastes, auxiliaries and suppliers |
 | Documents | Upload, organize and open data sheets and references |
 | History | Recent work, earlier versions and variations |
-| Settings | Language, category lists, deleted items, data folder location |
+| Settings | Language, deleted items, data folder location |
 
 A side menu groups these as **Work** (formulation, references, paste, fabrics), **Library** (recipes, materials, documents) and **History**. Settings sits apart at the bottom. One search box covers all record types.
 
@@ -151,6 +151,8 @@ Weights are stored in grams and can be shown in grams or kilograms. **(call)**
 - **Document:** title, category, supplier, document date or version, description, tags, notes, upload date, file versions and linked records.
 
 Apart from the recipe rules above, only a record's name, title or code is required. Everything else can be blank.
+
+Categories and paste types are open lists: pick a suggestion or type a new one, which is then suggested next time. **(call)**
 
 Codes are saved exactly as typed. Search ignores letter case, extra spaces and common Arabic spelling differences. Adding a code that already exists shows a warning and a link to it. **(call)**
 

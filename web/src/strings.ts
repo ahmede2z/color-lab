@@ -288,6 +288,17 @@ const en = {
   fromMaterial: 'from {name}',
   connectFailed: 'The change was not saved. Reload the page, then try again.',
   kindDocument: 'Document',
+
+  searchAll: 'Search everything',
+  searchResults: 'Search results',
+  searchHint: 'Type a name, code, ingredient or supplier in the search box above.',
+  showAll: 'Show all {count}',
+  preparationSheet: 'Preparation sheet',
+  print: 'Print',
+  backToRecipe: 'Back to the recipe',
+  added: 'Added',
+  sheetNoWeight: 'Some ingredients have no weight. Complete the quantities and batch before mixing.',
+  sheetMismatch: 'The total does not match the batch or 100%. Check the recipe before mixing.',
 }
 
 export type StringKey = keyof typeof en
@@ -394,7 +405,7 @@ const ar: Record<StringKey, string> = {
   reference: 'الرقم المرجعي',
   target: 'اللون المستهدف',
   targetHint: 'مثل كود Pantone. يُحفظ كما تكتبه تمامًا.',
-  fabric: 'القماش أو الخامة المطبوعة',
+  fabric: 'القماش أو الخامة المطبوعة (Substrate)',
   pasteType: 'نوع العجينة أو القاعدة',
   linkedPaste: 'وصفة عجينة الطباعة المستخدمة',
   none: 'بدون',
@@ -413,7 +424,7 @@ const ar: Record<StringKey, string> = {
   fillsRest: 'يكمل الباقي',
   enterAs: 'إدخال الكميات بـ',
   percentage: 'النسبة المئوية',
-  batch: 'كمية الخلطة',
+  batch: 'كمية الخلطة (Batch)',
   unit: 'الوحدة',
   gram: 'جرام (g)',
   kilogram: 'كيلوجرام (kg)',
@@ -580,6 +591,17 @@ const ar: Record<StringKey, string> = {
   fromMaterial: 'من {name}',
   connectFailed: 'لم يتم حفظ التغيير. أعد تحميل الصفحة ثم حاول مرة أخرى.',
   kindDocument: 'مستند',
+
+  searchAll: 'البحث في كل شيء',
+  searchResults: 'نتائج البحث',
+  searchHint: 'اكتب اسمًا أو كودًا أو مكوّنًا أو مورّدًا في مربع البحث بالأعلى.',
+  showAll: 'عرض الكل ({count})',
+  preparationSheet: 'ورقة التحضير',
+  print: 'طباعة',
+  backToRecipe: 'العودة إلى الوصفة',
+  added: 'تمت الإضافة',
+  sheetNoWeight: 'بعض المكونات بدون وزن. أكمل الكميات وكمية الخلطة قبل التحضير.',
+  sheetMismatch: 'الإجمالي غير مطابق لكمية الخلطة أو 100%. راجع الوصفة قبل التحضير.',
 }
 
 export const strings: Record<Language, Record<StringKey, string>> = { ar, en }

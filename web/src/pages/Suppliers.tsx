@@ -4,6 +4,7 @@ import type { FabricData, MaterialData, Stored, SupplierData } from '../../../sh
 import { matches } from '../../../shared/search.ts'
 import { getRecord, listRecords } from '../api.ts'
 import { useI18n } from '../i18n.tsx'
+import { searchFields } from '../searchFields.ts'
 import { TextField } from '../ui/fields.tsx'
 import { SearchBox, useFilters } from '../ui/SearchBox.tsx'
 import { DocumentPanel } from '../ui/DocumentPanel.tsx'
@@ -17,7 +18,7 @@ export function Suppliers() {
   const filters = useFilters()
   const load = useLoad(() => listRecords('suppliers'))
   const records = (load.data?.records ?? []).toSorted((a, b) => a.name.localeCompare(b.name))
-  const found = records.filter((record) => matches(filters.get('q'), [record.name, record.contact, record.notes]))
+  const found = records.filter((record) => matches(filters.get('q'), searchFields(t).suppliers(record)))
   return (
     <>
       <div className="record-header">

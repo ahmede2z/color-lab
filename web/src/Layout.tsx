@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { useI18n } from './i18n.tsx'
 import { Logo } from './Logo.tsx'
+import { GlobalSearch } from './ui/GlobalSearch.tsx'
 import { sections, type Section } from './sections.ts'
 
 export function Layout() {
@@ -30,6 +31,7 @@ export function Layout() {
           {t('menu')}
         </button>
         <span className="brand" dir="ltr"><Logo />ColorLab</span>
+        <GlobalSearch />
         <button
           className="language-button"
           lang={language === 'ar' ? 'en' : 'ar'}

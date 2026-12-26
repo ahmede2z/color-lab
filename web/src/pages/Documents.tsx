@@ -2,6 +2,8 @@ import { Link, useNavigate } from 'react-router'
 import { matches } from '../../../shared/search.ts'
 import { listRecords, uploadDocument } from '../api.ts'
 import { useI18n } from '../i18n.tsx'
+import { Help } from '../ui/Help.tsx'
+import { searchFields } from '../searchFields.ts'
 import { documentLabel, formatDate } from '../labels.ts'
 import { SearchBox, useFilters } from '../ui/SearchBox.tsx'
 import { DamagedFiles, LoadStatus } from '../ui/Status.tsx'
@@ -25,17 +27,15 @@ export function Documents() {
 
   const supplierName = (id: string | null) => suppliers?.records.find((supplier) => supplier.id === id)?.name ?? ''
   const records = (documents?.records ?? []).toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))
+  const fields = searchFields(t, suppliers?.records)
   const category = filters.get('category')
   const categories = [...new Set(records.map((record) => record.category).filter(Boolean))]
-  const found = records.filter((record) => (!category || record.category === category) && matches(filters.get('q'), [
-    record.title, documentLabel(t, record.category), supplierName(record.supplierId), record.edition, record.description, record.notes,
-    ...record.tags, ...record.links.map((link) => link.name), ...record.files.map((file) => file.name),
-  ]))
+  const found = records.filter((record) => (!category || record.category === category) && matches(filters.get('q'), fields.documents(record)))
 
   return (
     <>
       <div className="record-header">
-        <h1>{t('documents')}</h1>
+        <h1>{t('documents')}</h1><Help of="documents" />
         <div className="record-actions">{upload.button('uploadFiles', { multiple: true, primary: true })}</div>
       </div>
       <p className="lead">{t('uploadHint')}</p>

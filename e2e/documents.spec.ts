@@ -60,7 +60,7 @@ test('several files upload together and are found by their details', async ({ pa
   await save(page)
   await page.goto(`${url}/documents`)
   for (const [query, title] of [['blue', 'prices'], ['نشره', 'نشرة'], ['xlsx', 'prices']]) {
-    await page.getByRole('searchbox').fill(query!)
+    await page.getByRole('main').getByRole('searchbox').fill(query!)
     await expect(page.locator('tbody th')).toHaveText([title!])
   }
 })

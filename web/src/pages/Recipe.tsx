@@ -7,6 +7,7 @@ import { emptyRecipe, roles, type FabricData, type MaterialData, type ReferenceD
 import { ApiError, createRecord, getRecord, listRecords, listVersions } from '../api.ts'
 import { formatShare, formatWeight } from '../format.ts'
 import { useI18n } from '../i18n.tsx'
+import { Help } from '../ui/Help.tsx'
 import { formatDate, pasteChoices, roleFor, roleNames } from '../labels.ts'
 import { adjustmentOf, changeUnit, duplicateOf, evaluate, fromDraft, newLine, scaleToBatch, switchBlock, switchEntry, toDraft, type Draft, type DraftLine, type Unit } from '../recipe/draft.ts'
 import { Swatch } from '../ui/color.tsx'
@@ -17,7 +18,7 @@ import { DocumentPanel } from '../ui/DocumentPanel.tsx'
 import { DamagedFiles, LoadStatus } from '../ui/Status.tsx'
 import { RecordHeader, useRecordForm } from '../ui/useRecordForm.tsx'
 import { useLoad } from '../useLoad.ts'
-import { compareAddress, newRecipeAddress } from './Version.tsx'
+import { compareAddress, newRecipeAddress, sheetAddress } from './Version.tsx'
 
 type MaterialChoice = { label: string; record: Stored<MaterialData>; supplier: string }
 
@@ -135,6 +136,7 @@ function RecipeForm({ kind, record, original, adjusting, start, recipes, choices
       >
         {form.saved && (
           <>
+            <button className="button" onClick={() => navigate(sheetAddress(form.saved!.id, form.saved!.revision))}>{t('preparationSheet')}</button>
             <button className="button" onClick={() => navigate(`${address}?adjust=${form.saved!.id}`)}>{t('adjustFabric')}</button>
             <button className="button" onClick={() => navigate(`${address}?from=${form.saved!.id}`)}>{t('duplicate')}</button>
           </>
@@ -152,23 +154,23 @@ function RecipeForm({ kind, record, original, adjusting, start, recipes, choices
         <TextField label={t('name')} value={draft.name} onChange={(name) => change({ name })} />
         <TextField label={t('reference')} value={draft.reference} onChange={(reference) => change({ reference })} />
         <LinkField
-          label={t('target')} value={draft.target} onChange={(target) => change({ target })}
+          label={t('target')} help="target" value={draft.target} onChange={(target) => change({ target })}
           records={references} address="/references" suggestions={usedNames((recipe) => recipe.target.name)}
           hint={t('targetHint')} addLabel={t('addToReferences')} onAdd={addReference}
           show={({ color }) => color && <><Swatch color={color} />{t('approximate')}</>}
         />
         <LinkField
-          label={t('fabric')} value={draft.fabric} onChange={(fabric) => change({ fabric })}
+          label={t('fabric')} help="fabric" value={draft.fabric} onChange={(fabric) => change({ fabric })}
           records={fabrics} address="/fabrics" suggestions={usedNames((recipe) => recipe.fabric.name)}
           addLabel={t('addToFabrics')} onAdd={addFabric}
         />
         <ChoiceField
-          label={t('pasteType')} value={draft.pasteType} onChange={(pasteType) => change({ pasteType })}
+          label={t('pasteType')} help="pasteType" value={draft.pasteType} onChange={(pasteType) => change({ pasteType })}
           choices={pasteChoices(t)} used={usedNames((recipe) => recipe.pasteType)}
         />
         {!isPaste && (
           <Field
-            label={t('linkedPaste')}
+            label={t('linkedPaste')} help="linkedPaste"
             hint={pasteStillExists && <Link to={`/recipes/${draft.linkedPaste.id}`}>{t('open')}</Link>}
           >
             {(id) => (
@@ -191,7 +193,7 @@ function RecipeForm({ kind, record, original, adjusting, start, recipes, choices
 
       {draft.adjustment && (
         <section className="adjustment">
-          <h2>{t('adjustment')}</h2>
+          <h2>{t('adjustment')} <Help of="adjustment" /></h2>
           <p>{t('originalFabric')}: <bdi>{draft.adjustment.fromFabric || t('notRecorded')}</bdi></p>
           <div className="fields">
             <TextField multiline label={t('whatChanged')} value={draft.adjustment.change} onChange={(text) => change({ adjustment: { ...draft.adjustment!, change: text } })} />
@@ -240,7 +242,7 @@ function EntrySettings({ draft, badBatch, onChange }: { draft: Draft; badBatch: 
     <>
       <div className="entry-settings">
         <fieldset>
-          <legend>{t('enterAs')}</legend>
+          <legend>{t('enterAs')} <Help of="entry" /></legend>
           {(['weight', 'percent'] as const).map((entry) => (
             <label key={entry}>
               <input
@@ -251,7 +253,7 @@ function EntrySettings({ draft, badBatch, onChange }: { draft: Draft; badBatch: 
             </label>
           ))}
         </fieldset>
-        <Field label={t('batch')}>
+        <Field label={t('batch')} help="batch">
           {(id) => (
             <input
               id={id} className="number" type="text" inputMode="decimal" autoComplete="off" dir="ltr"
@@ -304,15 +306,20 @@ function Ingredients({ draft, calculation, badLines, choices, onChange }: {
     />
   )
   const columnTitle = (name: 'weight' | 'share', isTyped: boolean, unit: string) => (
-    <th>{t(name)} (<bdi>{unit}</bdi>){!isTyped && <small>{t('calculated')}</small>}</th>
+    <th>{t(name)} (<bdi>{unit}</bdi>){name === 'share' && <> <Help of={isTyped ? 'fillRest' : 'share'} /></>}{!isTyped && <small>{t('calculated')}</small>}</th>
   )
 
   return (
     <>
+      {/* Narrow windows hide the column headings, so their explanations move here. */}
+      <p className="heading-help hint">
+        <span>{t('role')} <Help of="role" /></span>
+        <span>{t('share')} <Help of={byWeight ? 'share' : 'fillRest'} /></span>
+      </p>
       <table className="ingredients">
         <thead>
           <tr>
-            <th>{t('ingredient')}</th><th>{t('role')}</th>
+            <th>{t('ingredient')}</th><th>{t('role')} <Help of="role" /></th>
             {columnTitle('weight', byWeight, draft.unit)}
             {columnTitle('share', !byWeight, '%')}
             <th>{t('note')}</th><th />
@@ -387,7 +394,7 @@ function Ingredients({ draft, calculation, badLines, choices, onChange }: {
         </button>
         <TotalCheck draft={draft} calculation={calculation} />
         {byWeight && calculation.status === 'mismatch' && (
-          <button className="button small" onClick={() => onChange(scaleToBatch(draft))}>{t('scale')}</button>
+          <span className="linked"><button className="button small" onClick={() => onChange(scaleToBatch(draft))}>{t('scale')}</button><Help of="scale" /></span>
         )}
       </div>
     </>
@@ -418,7 +425,7 @@ function Results({ draft, onChange }: { draft: Draft; onChange(part: Partial<Dra
   const today = () => new Date().toLocaleDateString('sv-SE')
   return (
     <section>
-      <h2>{t('results')}</h2>
+      <h2>{t('results')} <Help of="results" /></h2>
       <p className="hint">{t('resultsHint')}</p>
       {draft.results.map((result) => (
         <div className="result" key={result.key}>
@@ -447,7 +454,7 @@ function Versions({ recipe, recipes }: { recipe: Stored<RecipeData>; recipes: St
   return (
     <>
       <section>
-        <h2>{t('versions')}</h2>
+        <h2>{t('versions')} <Help of="versions" /></h2>
         {!load.data ? <LoadStatus load={load} /> : (
           <>
             <DamagedFiles files={load.data.damagedFiles} />

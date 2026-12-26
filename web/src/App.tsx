@@ -10,9 +10,11 @@ import { History } from './pages/History.tsx'
 import { Home } from './pages/Home.tsx'
 import { MaterialPage } from './pages/Material.tsx'
 import { Materials } from './pages/Materials.tsx'
+import { PreparationSheet } from './pages/PreparationSheet.tsx'
 import { RecipePage } from './pages/Recipe.tsx'
 import { RecipeLibrary, RecipeSection } from './pages/Recipes.tsx'
 import { ReferencePage, References } from './pages/References.tsx'
+import { Search } from './pages/Search.tsx'
 import { Settings } from './pages/Settings.tsx'
 import { SupplierPage, Suppliers } from './pages/Suppliers.tsx'
 import { VersionPage } from './pages/Version.tsx'
@@ -42,6 +44,8 @@ const router = createBrowserRouter([
       { path: '/materials/suppliers/:id', element: <PerRecord page={SupplierPage} /> },
       { path: '/materials/:id', element: <PerRecord page={MaterialPage} /> },
       { path: '/recipes/:id/versions/:revision', element: <VersionPage /> },
+      { path: '/recipes/:id/versions/:revision/prepare', element: <PreparationSheet /> },
+      { path: '/search', element: <Search /> },
       { path: '/references', element: <References /> },
       { path: '/references/new', element: <ReferencePage id={null} /> },
       { path: '/references/:id', element: <PerRecord page={ReferencePage} /> },

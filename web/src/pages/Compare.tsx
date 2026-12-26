@@ -4,6 +4,7 @@ import type { RecipeData, Stored } from '../../../shared/records.ts'
 import { listRecords, listVersions } from '../api.ts'
 import { formatChange, formatShare, formatWeight } from '../format.ts'
 import { useI18n } from '../i18n.tsx'
+import { Help } from '../ui/Help.tsx'
 import { formatDate, kindNames, pasteLabel } from '../labels.ts'
 import { Field } from '../ui/fields.tsx'
 import { DamagedFiles, LoadStatus } from '../ui/Status.tsx'
@@ -55,7 +56,7 @@ export function Compare() {
 
   return (
     <>
-      <h1>{t('compareRecipes')}</h1>
+      <div className="record-header"><h1>{t('compareRecipes')}</h1><Help of="compare" /></div>
       <p className="lead">{t('compareLead')}</p>
       <div className="compare-sides">{picker('a')}{picker('b')}</div>
       {a && b && <Comparison a={a} b={b} />}
@@ -127,8 +128,8 @@ function Comparison({ a, b }: { a: Stored<RecipeData>; b: Stored<RecipeData> }) 
             {details.map(([label, left, right]) => (
               <tr key={label}>
                 <th scope="row">{label}</th>
-                <td data-label={columns[0]} className="lines" dir="auto">{left || '–'}</td>
-                <td data-label={columns[1]} className="lines" dir="auto">{right || '–'}</td>
+                <td data-label={columns[0]} className="lines"><bdi>{left || '–'}</bdi></td>
+                <td data-label={columns[1]} className="lines"><bdi>{right || '–'}</bdi></td>
                 <td data-label={t('difference')}>{left === right ? <span className="muted">{t('same')}</span> : <strong>{t('different')}</strong>}</td>
               </tr>
             ))}
