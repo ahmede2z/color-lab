@@ -48,3 +48,9 @@ test('too much for the filling ingredient is an error', () => {
 test('filling is ignored when entering weights', () => {
   expect(run('weight', null, [5, 5], 0)).toMatchObject({ weights: [5, 5], shares: [50, 50] })
 })
+
+test('a missing small dose is noticed in a small batch', () => {
+  const small = (quantity: number) => calculate({ entry: 'weight', batch: 1, fillKey: null, lines: [{ key: 'a', quantity }] }).status
+  expect(small(0.995)).toBe('mismatch')
+  expect(small(0.99995)).toBe('match')
+})

@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { recordTitle } from '../../../shared/links.ts'
 import { linkableCollections, type DocumentData, type DocumentLink, type LinkableCollection, type Stored, type SupplierData } from '../../../shared/records.ts'
 import { fileAddress, getRecord, listRecords, replaceFile } from '../api.ts'
+import { formatSize } from '../format.ts'
 import { useI18n } from '../i18n.tsx'
 import { collectionTitles, documentChoices, formatDate, recordAddress } from '../labels.ts'
 import { ChoiceField, Field, TextField } from '../ui/fields.tsx'
@@ -125,9 +126,6 @@ function Files({ document, onReplaced }: { document: Stored<DocumentData>; onRep
     </>
   )
 }
-
-const formatSize = (bytes: number) =>
-  bytes < 1024 ? `${bytes} B` : bytes < 1024 ** 2 ? `${(bytes / 1024).toFixed(0)} KB` : `${(bytes / 1024 ** 2).toFixed(1)} MB`
 
 function Viewer({ address, name }: { address: string; name: string }) {
   const { t } = useI18n()

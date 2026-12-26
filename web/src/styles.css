@@ -312,6 +312,16 @@ tfoot .calculated { font-weight: 600; }
 .deleted li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-block-end: 1px solid var(--line); }
 .deleted small { margin-inline-start: 8px; color: var(--muted); }
 
+.backup-status > * { margin-block: 14px 0; }
+.success { color: #17693f; font-weight: 600; }
+.unusable { margin-block: 16px; font-size: 0.92rem; color: var(--muted); overflow-wrap: anywhere; }
+.unusable ul { padding-inline-start: 20px; list-style: disc; }
+.backup-about { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; }
+.backup-about small { margin: 0; white-space: nowrap; }
+.export { margin-block-start: 24px; }
+.button:disabled { opacity: 0.55; cursor: default; }
+.dialog-working:not(:empty) { margin-block-start: 14px; font-weight: 600; }
+
 dialog { width: min(460px, calc(100vw - 32px)); padding: 24px; color: var(--ink); border: 0; border-radius: 10px; box-shadow: 0 12px 40px rgb(20 24 31 / 0.25); }
 dialog::backdrop { background: rgb(20 24 31 / 0.45); }
 dialog h2 { margin-block-end: 10px; font-size: 1.2rem; }

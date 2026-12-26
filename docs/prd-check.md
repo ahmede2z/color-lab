@@ -34,14 +34,32 @@ Checked 2026-12-26 against [PRD section 13](PRD.md). Each test named here is in 
 | 8 | Search across all saved information | Search box in the top bar |
 | 10.5 | Identify missing or inconsistent information before saving | Errors stop saving; warnings ask first |
 
+## Version 3
+
+The [roadmap](superpowers/specs/2026-12-26-prd-v3-roadmap.md) holds the full requirement matrix. Stage 6 is built; the later stages are not. Test files named `*.test.ts` are beside the code, the others are in `e2e/`.
+
+| PRD | Requirement | Where | Tested by |
+|---|---|---|---|
+| 15.9, 18.14 | No meaningful dose is shown or saved as zero | Recipe screen, versions, Preparation sheet | `web/src/format.test.ts`: small shares are visible. `web/src/recipe/draft.test.ts`: a small dose survives scaling and switching. `recipes`: a very small dose is shown and saved |
+| 15.16, 18.15 | Backup, restore and integrity check | Settings | `server/backup.test.ts`: a backup restores every file exactly; a restore can be undone; a backup without its data folder is refused. `backup`: a backup brings back changed and deleted work; a changed backup is refused. `server/data-folder.test.ts`: an interrupted restore is put right. Both wait while another program has a file open: `server/backup.test.ts` |
+| 15.16 | Versioned data, with a backup before an upgrade | On first start | `server/data-folder.test.ts`: work from version 0.1.0 is backed up once, then marked; newer data is refused and left alone. `server/start.test.ts`: the window explains why the work could not be made ready. `server/data-v1.test.ts`: work saved by version 0.1.0 opens completely. `npm run check:package` does the update with the finished ZIP |
+| 15.16 | Documented export of current records and recipe versions | Settings, [data format](data-format.md) | `server/backup-routes.test.ts`: the export holds every record and version; the export names files it could not read and includes the rest. `backup`: records can be exported |
+
+The export leaves out deleted items, uploaded files and settings. A backup holds everything.
+
 ## Limits to know about
 
 - Pantone's library is not included, because it is licensed. The user adds the codes they work with.
 - Document search covers the details entered, not the text inside files.
 - There is no permanent delete. Deleted items stay in `data/deleted`.
+- ColorLab 0.1.0 does not check the data version, so an older `app` must not be used with newer data.
+- Backups stay on the same computer until the user copies `data-backups` to another drive.
 
 ## Still needs a person
 
 - The Arabic textile terms and explanations were written by the developer and need review by the user.
 - The app has not been tried on a second computer, so the Windows security warning is unconfirmed.
 - Printing was checked in the browser's print layout, not on paper.
+- Backup and restore have not been tried in a folder that OneDrive really syncs.
+- A power cut during a restore was only simulated in tests, by arranging the folders it would leave.
+- The Arabic wording of the new backup, restore and export texts, and of the read-me file, needs review by the user.

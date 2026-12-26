@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { plainNumber, readNumber } from './numbers.ts'
+import { decimalsFor, plainNumber, readNumber } from './numbers.ts'
 
 test.each([
   ['12.5', 12.5], [' 940 ', 940], ['.5', 0.5], ['5.', 5], ['٩٤٠', 940], ['١٢٫٥', 12.5], ['۱۲', 12], ['١٬٠٠٠', 1000], ['-3', -3], ['0', 0],
@@ -16,3 +16,7 @@ test('writes plain numbers', () => {
   expect(plainNumber(0.0000001, 8)).toBe('0.0000001')
   expect(plainNumber(-0)).toBe('0')
 })
+
+test.each([
+  [940, 2, 3, 2], [0.004, 2, 3, 5], [-0.004, 2, 3, 5], [0, 2, 3, 2], [NaN, 2, 3, 2], [Infinity, 2, 3, 2], [1e-30, 2, 3, 12],
+])('%d needs the right number of decimals', (value, least, digits, decimals) => expect(decimalsFor(value, least, digits)).toBe(decimals))

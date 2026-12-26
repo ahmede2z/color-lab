@@ -23,6 +23,7 @@ export const help = {
   adjustment: { en: 'Substrate compensation', ar: 'تعديل القماش', text: 'تغيير الوصفة لتناسب قماشًا آخر. سجّل ما غيّرته والسبب والنتيجة لتستفيد منه لاحقًا.' },
   versions: { en: 'Versions', ar: 'الإصدارات', text: 'نسخة تُحفظ تلقائيًا مع كل حفظ للوصفة. يمكنك فتح أي إصدار قديم أو مقارنته بالحالي.' },
   screenColor: { en: 'On-screen color', ar: 'اللون على الشاشة', text: 'لون تقريبي لتمييز المرجع بسرعة. لا تعتمد عليه في مطابقة اللون المطبوع.' },
+  backup: { en: 'Backup', ar: 'نسخة احتياطية', text: 'نسخة كاملة من كل أعمالك ومستنداتك في لحظة معينة، يمكنك الرجوع إليها إذا حدث خطأ.' },
 } as const
 
 export type HelpKey = keyof typeof help

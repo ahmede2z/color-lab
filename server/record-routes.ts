@@ -8,7 +8,8 @@ const revisionSchema = z.object({ revision: z.number().int().positive(), data: z
 
 type Params = { Params: { id: string } }
 
-export function addRecordRoutes(app: FastifyInstance, dataDir: string) {
+/** Returns the stores behind the routes. */
+export function addRecordRoutes(app: FastifyInstance, dataDir: string): RecordStore<CollectionName>[] {
   const stores: RecordStore<CollectionName>[] = []
 
   function addCollection<K extends CollectionName>(name: K) {
@@ -45,5 +46,7 @@ export function addRecordRoutes(app: FastifyInstance, dataDir: string) {
       damagedFiles: lists.flatMap((list) => list.damagedFiles),
     }
   })
+
+  return stores
 }
 

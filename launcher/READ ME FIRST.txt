@@ -13,9 +13,13 @@
 
 أعمالك
 ------
-كل أعمالك محفوظة في مجلد "data" داخل مجلد ColorLab، ويظهر بعد أول عملية حفظ.
-للنسخ الاحتياطي: أغلق ColorLab ثم انسخ مجلد "data" إلى مكان آمن.
-للتحديث: أغلق ColorLab واستبدل مجلد "app" فقط. لا تحذف مجلد "data".
+كل أعمالك محفوظة في مجلد "data" داخل مجلد ColorLab، ويظهر بعد أول تشغيل.
+للنسخ الاحتياطي: افتح "الإعدادات" داخل ColorLab ثم اضغط "إنشاء نسخة احتياطية الآن".
+تُحفظ النسخ في مجلد "data-backups" داخل مجلد ColorLab. انسخ هذا المجلد إلى قرص آخر من وقت لآخر.
+عندما يفتح هذا الإصدار لأول مرة أعمالًا حفظها إصدار أقدم، ينشئ منها نسخة احتياطية تلقائيًا.
+قد يستغرق ذلك بعض الوقت، فاترك النافذة السوداء مفتوحة حتى يفتح البرنامج.
+للتحديث: أغلق ColorLab واستبدل مجلد "app" فقط. لا تحذف مجلد "data" ولا مجلد "data-backups".
+لا تستبدل مجلد "app" أبدًا بإصدار أقدم.
 
 
 How to start
@@ -32,6 +36,12 @@ and then "Run anyway".
 Your work
 ---------
 All your work is saved in the "data" folder inside the ColorLab folder. It appears
-after the first save.
-To back up: close ColorLab, then copy the "data" folder to a safe place.
-To update: close ColorLab and replace only the "app" folder. Do not delete "data".
+after the first start.
+To back up: open Settings inside ColorLab and press "Make a backup now".
+Backups are saved in the "data-backups" folder inside the ColorLab folder. Copy that
+folder to another drive now and then.
+The first time this version opens work saved by an earlier one, it backs it up by itself.
+This can take a while. Keep the black window open until ColorLab opens.
+To update: close ColorLab and replace only the "app" folder. Do not delete "data" or
+"data-backups".
+Never replace "app" with an older version.

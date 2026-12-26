@@ -1,5 +1,5 @@
 import { calculate, type Calculation, type Entry } from '../../../shared/calculate.ts'
-import { plainNumber, readNumber } from '../../../shared/numbers.ts'
+import { decimalsFor, plainNumber, readNumber } from '../../../shared/numbers.ts'
 import { recipeSchema, type Ingredient, type RecipeData, type Role, type Stored } from '../../../shared/records.ts'
 import type { StringKey } from '../strings.ts'
 
@@ -19,8 +19,10 @@ export type Evaluation = {
 }
 
 const gramsPer = (unit: Unit) => (unit === 'kg' ? 1000 : 1)
+/** Writes a calculated or saved quantity with at least `least` decimals, and more if a small dose needs them. */
+const quantityText = (value: number, least: number) => plainNumber(value, decimalsFor(value, least, 6))
 const weightText = (grams: number, unit: Unit, decimals = 4) =>
-  plainNumber(grams / gramsPer(unit), unit === 'kg' ? decimals + 3 : decimals)
+  quantityText(grams / gramsPer(unit), unit === 'kg' ? decimals + 3 : decimals)
 /** Removes binary noise such as 1100.0000000000002. */
 const tidy = (value: number) => Number(value.toFixed(9))
 
@@ -41,7 +43,7 @@ export function toDraft(recipe: RecipeData): Draft {
     batch: recipe.batch === null ? '' : weightText(recipe.batch, unit, 9),
     ingredients: recipe.ingredients.map((line) => ({
       ...line,
-      quantity: line.quantity === null ? '' : entry === 'weight' ? weightText(line.quantity, unit, 9) : plainNumber(line.quantity),
+      quantity: line.quantity === null ? '' : entry === 'weight' ? weightText(line.quantity, unit, 9) : quantityText(line.quantity, 10),
     })),
   }
 }
@@ -129,7 +131,7 @@ export function switchEntry(draft: Draft, entry: Entry): Draft {
       ...draft,
       entry,
       batch: draft.batch.trim() === '' ? weightText(totalWeight!, draft.unit) : draft.batch,
-      ingredients: withQuantities(draft, (_, i) => (lines[i]!.share === null ? '' : plainNumber(lines[i]!.share!, 8))),
+      ingredients: withQuantities(draft, (_, i) => (lines[i]!.share === null ? '' : quantityText(lines[i]!.share!, 8))),
     }
   }
   return {

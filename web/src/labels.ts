@@ -45,3 +45,6 @@ export const roleFor = (category: string): Role =>
 
 export const formatDate = (iso: string, language: Language) =>
   new Intl.DateTimeFormat(language === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { dateStyle: 'medium' }).format(new Date(iso))
+
+export const formatDateTime = (iso: string, language: Language) =>
+  new Intl.DateTimeFormat(language === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso))

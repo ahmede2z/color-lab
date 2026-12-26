@@ -6,6 +6,7 @@ import { useI18n } from '../i18n.tsx'
 import type { StringKey } from '../strings.ts'
 import { DamagedFiles, LoadStatus } from '../ui/Status.tsx'
 import { useLoad } from '../useLoad.ts'
+import { Backups } from './Backups.tsx'
 
 const languages: { code: Language; name: string }[] = [
   { code: 'ar', name: 'العربية' },
@@ -37,6 +38,7 @@ export function Settings() {
           <p className="hint">{t('dataFolderHint')}</p>
         </section>
       )}
+      <Backups />
       <DeletedItems />
     </>
   )

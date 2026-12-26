@@ -14,6 +14,10 @@ type I18n = {
   t(key: StringKey, values?: Record<string, string | number>): string
 }
 
+/** Reaches the other open tabs, never the one that sends. */
+const otherTabs = new BroadcastChannel('colorlab')
+export const tellOtherTabs = (message: 'restored') => otherTabs.postMessage(message)
+
 const I18nContext = createContext<I18n | null>(null)
 
 export function useI18n(): I18n {
@@ -27,6 +31,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false)
   const [dataDir, setDataDir] = useState('')
   const [notice, setNotice] = useState<Notice | null>(null)
+  // Kept apart from `notice`, so saving the language cannot clear it. Only a reload does.
+  const [workReplaced, setWorkReplaced] = useState(false)
   const revision = useRef(0)
   const saves = useRef<Promise<void>>(Promise.resolve())
 
@@ -38,8 +44,14 @@ export function I18nProvider({ children }: { children: ReactNode }) {
         setDataDir(response.dataDir)
         if (response.damagedFile) setNotice({ key: 'damagedFile', values: { file: response.damagedFile } })
       })
-      .catch(() => setNotice({ key: 'notRunning' }))
+      .catch((error) => setNotice({ key: error instanceof ApiError && error.code === 'restart-needed' ? 'restartNeeded' : 'notRunning' }))
       .finally(() => setReady(true))
+  }, [])
+
+  useEffect(() => {
+    const listen = ({ data }: MessageEvent) => { if (data === 'restored') setWorkReplaced(true) }
+    otherTabs.addEventListener('message', listen)
+    return () => otherTabs.removeEventListener('message', listen)
   }, [])
 
   useLayoutEffect(() => {
@@ -78,11 +90,11 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     ready,
     language,
     dataDir,
-    notice,
+    notice: workReplaced ? { key: 'workReplaced' } : notice,
     setLanguage,
     t: (key, values = {}) =>
       strings[language][key].replace(/\{(\w+)\}/g, (match, name: string) => String(values[name] ?? match)),
-  }), [ready, language, dataDir, notice, setLanguage])
+  }), [ready, language, dataDir, notice, workReplaced, setLanguage])
 
   return <I18nContext value={value}>{children}</I18nContext>
 }

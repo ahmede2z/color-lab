@@ -1,3 +1,4 @@
+import type { Backup, BackupList } from '../../shared/backups.ts'
 import type { CollectionName, DeletedList, DocumentData, RecordData, RecordList, Stored } from '../../shared/records.ts'
 import type { Settings, SettingsChange, SettingsResponse } from '../../shared/settings.ts'
 
@@ -43,6 +44,11 @@ export const updateRecord = <K extends CollectionName>(name: K, id: string, revi
 export const deleteRecord = (name: CollectionName, id: string) => send('DELETE', `/api/${name}/${id}`)
 export const listDeleted = () => request<DeletedList>('/api/deleted')
 export const restoreRecord = (name: CollectionName, id: string) => send('POST', `/api/deleted/${name}/${id}/restore`)
+
+export const listBackups = () => request<BackupList>('/api/backups')
+export const createBackup = () => send<Backup>('POST', '/api/backups')
+export const restoreBackup = (name: string) => send('POST', `/api/backups/${encodeURIComponent(name)}/restore`)
+export const exportAddress = '/api/export'
 
 const fileHeaders = (file: File) => ({
   'content-type': 'application/octet-stream',

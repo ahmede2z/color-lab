@@ -152,3 +152,34 @@ test('fast typing in a search box loses nothing on a slow computer', async ({ pa
     await expect(page.getByRole('main').getByRole('link', { name: /^Orange pigment/ })).toHaveText(['Orange pigment 14'])
   }
 })
+
+test('a letter typed just as the address changes is not lost', async ({ page, url, api }) => {
+  await api.english()
+  await api.add('recipes', recipe('abcdef'))
+  // "<" is Backspace.
+  for (const [keys, text] of [['abcdef', 'abcdef'], ['a<abc', 'abc']] as const) {
+    for (const [address, area] of [['/recipes', 'main'], ['/search?q=', 'banner']] as const) {
+      await page.goto(url + address)
+      const box = page.getByRole(area).getByRole('searchbox')
+      await box.focus()
+      await box.evaluate((input: HTMLInputElement, keys) => new Promise<void>((resolve) => {
+        const waiting = [...keys]
+        const press = () => {
+          const key = waiting.shift()
+          if (!key) return resolve()
+          if (key === '<') document.execCommand('delete')
+          else document.execCommand('insertText', false, key)
+        }
+        // React writes the box's attributes again when the new address arrives. Unlike after a key, its value is the same.
+        // This runs right after that, before the effects React leaves for later.
+        new MutationObserver((changes) => {
+          if (!changes.some((change) => change.attributeName === 'value')) press()
+        }).observe(input, { attributes: true })
+        press()
+      }), keys)
+      await expect(box, `${address} ${keys}`).toHaveValue(text)
+      await expect(page).toHaveURL(`${url}${address.split('?')[0]}?q=${text}`)
+      await expect(box).toHaveValue(text)
+    }
+  }
+})

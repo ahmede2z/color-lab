@@ -1,10 +1,14 @@
 # ColorLab
 ## Product Requirements Document (PRD)
 
+**Version:** 3.0 — Final Consolidated Product Requirements  
+**Status:** Product scope and approved requirements consolidated; technical implementation decisions remain subject to engineering review.  
+**Supersedes:** ColorLab_Master_PRD_v2.md  
+
 **Document purpose:** Define the product vision, user experience, functional requirements, and expected behavior of ColorLab for a software engineer or development team.
 
-**Document type:** Product and functional requirements only.  
-**Implementation guidance:** This document intentionally does not prescribe programming languages, frameworks, databases, system architecture, APIs, or other technical implementation decisions.
+**Document type:** Complete product requirements and functional specification.  
+**Implementation guidance:** This PRD defines the product requirements, workflows, constraints, and acceptance expectations. It does not force a particular programming language, framework, database, or technical architecture. Engineering proposals must demonstrate compliance with this PRD.
 
 ---
 
@@ -232,9 +236,9 @@ The user should be able to:
 - Reopen and modify previous recipes.
 
 ### Formulation Types and Context
-The product should support the user's current workflow with transparent, water-based printing paste and should be organized so additional paste types or formulation categories can be added later.
+The product must support all 16 approved printing-paste and ink-system categories listed in Section 15.6 from the beginning of the product data model. Prediction and calibration may be introduced gradually by system, but the architecture and user data model must not restrict future support. The user's current transparent water-based workflow is an important initial use case, not the limit of the product scope.
 
-The system should not assume that every recipe uses the same base or the same ingredient rules. The formulation context should be clear to the user.
+The system must not assume that every recipe uses the same base, compatibility rules, process behavior, or ingredient rules. The formulation context must always be explicit.
 
 ### Calculation and Recipe Presentation
 For each formulation, the user should be able to understand:
@@ -587,7 +591,7 @@ The central product experience should focus on:
 9. Arabic and English interface support.
 10. A simple, organized user experience.
 
-These capabilities form the essential identity of ColorLab and should be considered together when defining the first usable product.
+These capabilities form the essential identity of ColorLab. All approved product domains must be represented in the initial product architecture and data model. Implementation depth and prediction capability may be staged, but a domain must not be silently removed from product scope.
 
 ### 11.2 Future Expansion
 ColorLab should be designed as a product that can grow beyond its initial personal-use stage.
@@ -653,3 +657,823 @@ The application should be powerful in its capabilities but simple in its present
 The initial experience should be suitable for personal daily use while leaving a clear path for future growth.
 
 **The expected outcome is a professional, organized, bilingual ColorLab application that helps the user formulate colors, prepare printing-paste recipes, account for fabric and substrate differences, and build a reusable technical knowledge library.**
+
+
+---
+
+# 15. Expanded Product Requirements — Approved Updates (26 December 2026)
+
+> **Precedence:** This section expands and clarifies the original PRD. Where an earlier section describes a narrower scope (for example, a basic recipe calculator or a single paste category), this approved update takes precedence. These requirements define the intended product scope; they do not mean that every advanced capability must be implemented in the first release.
+
+## 15.1 Product ambition: a textile color formulation system
+
+ColorLab must evolve beyond a recipe record keeper into a professional textile color formulation, matching, prediction, and technical knowledge system.
+
+The central workflow is:
+
+1. Select or enter a target color.
+2. Select the relevant colorant family, paste system, base composition, fabric/substrate, and process conditions.
+3. Calculate a proposed formulation using available material data and validated model behavior.
+4. Display ingredient percentages and weights for the chosen batch size.
+5. Show a color preview and color-difference information only to the extent supported by reliable data.
+6. Record laboratory/production trials and measured outcomes.
+7. Use validated trial data to improve future predictions.
+
+The application must never imply that a Pantone lookup or a digital screen preview alone can guarantee a physical textile match.
+
+## 15.2 Pantone and other color-reference systems
+
+### Supported Pantone families
+The reference workflow must distinguish at least:
+- Pantone Solid Coated (C).
+- Pantone Fashion, Home + Interiors Cotton (TCX).
+- Pantone Fashion, Home + Interiors Paper Green (TPG).
+
+If a user enters a Pantone number without a suffix/system, show the available matching systems and ask the user to select the intended one. Display the exact reference code and system. Show the official name, swatch, and available colorimetric values only when the licensed or otherwise lawful source provides them.
+
+Do not invent a mapping when a code is unavailable in a selected system. Explain that the systems represent different reference media and are not automatically interchangeable. A digital swatch is an on-screen approximation, not a physical textile guarantee.
+
+### Pantone licensing is a critical dependency
+The product must pursue an authorized digital route for Pantone data, preferably an official Pantone API or another license explicitly permitting the intended ColorLab use.
+
+Before integration, obtain and document the applicable permission for:
+- Accessing and searching the relevant libraries.
+- Displaying color references and values in ColorLab.
+- Storing or caching returned data, if permitted.
+- Using returned values as inputs to formulation calculations.
+- Updating/synchronizing the library.
+- Personal/internal use, number of users, devices, and distribution model.
+- C, TCX, and TPG coverage, including availability of Lab and spectral data.
+
+A consumer Pantone Connect subscription or a Photoshop plug-in subscription must not be assumed to grant software-embedding, copying, storage, calculation, or redistribution rights for ColorLab. Do not embed unlicensed Pantone datasets or copy protected libraries. Do not use a file format or dataset under restrictive terms unless the license explicitly covers ColorLab's use.
+
+### Lawful fallback if a Pantone license is unavailable or unsuitable
+ColorLab must remain useful without an official Pantone integration:
+- Allow the user to enter a Pantone/reference code and manually supplied values.
+- Allow importing color data the user is legally entitled to use.
+- Preserve source, owner/provider, version/date, provenance, and usage-rights notes for every imported reference.
+- Clearly label manually entered, imported, licensed, measured, estimated, and validated data.
+- Do not bundle or redistribute unlicensed Pantone data.
+- Keep the reference-management layer separate from the formulation engine so an authorized source can be integrated later without redesigning the entire product.
+
+## 15.3 Multi-source color intelligence and data provenance
+
+The formulation engine must not rely on a single database, a single website, or TDS documents alone.
+
+Use a curated set of legally accessible and relevant sources, including where available:
+- Official pigment, dye, and chemical manufacturers.
+- Manufacturer TDS and SDS documents.
+- Standards bodies and recognized color-science references.
+- CIE-related colorimetric information and applicable ISO standards.
+- Colour Index classification information where lawfully accessible.
+- Scientific and technical publications.
+- Validated industry databases.
+- Licensed Pantone data.
+- The user's own measured laboratory and print-trial data.
+
+Every imported or stored technical value should retain:
+- Value and unit.
+- Material/product and context to which it applies.
+- Source name and source document/reference.
+- Source URL or document identifier, when available.
+- Version, publication date, or retrieval date, when known.
+- Whether the value is official, measured, user-entered, estimated, calculated, or empirically validated.
+- Reliability/applicability notes and usage-rights restrictions.
+
+When sources conflict, show the conflict and its sources. Do not silently average or merge incompatible values. Apply a documented source-priority and applicability rule, while allowing the user to inspect and override values where appropriate.
+
+Only use data in calculations when it is relevant to the specific pigment/dye, paste chemistry, substrate, and process. Availability online does not automatically make a value accurate, suitable, or legally reusable.
+
+## 15.4 Pigments and dyes
+
+ColorLab must support both **Pigments** and **Dyes** as distinct material and formulation classes.
+
+The system must not assume that the same formulation model, compatibility rules, or process behavior applies to both. Store class-specific properties, chemistry, application requirements, compatibility constraints, and calibration/trial behavior. The product may stage advanced prediction capabilities, but both material families are in the approved product scope from the outset.
+
+## 15.5 Two formulation modes
+
+Provide two selectable formulation modes:
+
+### A. Available Materials Mode
+Calculate a proposed formula using only materials that the user has marked as currently available/approved in their own material inventory.
+
+### B. Smart Material Recommendation Mode
+When the available materials cannot reach the target adequately, or a better result may be possible, the system may recommend additional materials. It must:
+- Explain why each new material is recommended.
+- Identify which materials are already available and which are proposed additions.
+- Show the resulting proposed formulation clearly.
+- Compare it with the Available Materials Mode where useful.
+- Show cost or complexity comparisons only when the required data exists.
+- Explain limitations and uncertainty.
+
+The system must not invent material properties or claim an improvement that is unsupported by data.
+
+## 15.6 Printing paste and ink systems
+
+Provide a selector for these 16 approved categories, preserving the Arabic labels exactly:
+
+1. عجينة مائية فواتح
+2. عجينة مائية غوامق
+3. عجينة بلاستيك فواتح
+4. عجينة بلاستيك غوامق
+5. عجينة بلاستيزول فواتح
+6. عجينة بلاستيزول غوامق
+7. عجينة فوم مائي فواتح
+8. عجينة فوم مائي غوامق
+9. عجينة فوم بلاستيزول فواتح
+10. عجينة فوم بلاستيزول غوامق
+11. عجينة رابر فواتح
+12. عجينة رابر غوامق
+13. عجينة إزالة فواتح
+14. عجينة إزالة غوامق
+15. عجينة فويل
+16. عجينة جليتر
+
+Each category must be capable of having its own:
+- Technical properties and formulation constraints.
+- Compatible pigments/dyes and auxiliaries.
+- Base, clear, white, or other required components.
+- Opacity, transparency, coverage, and application behavior.
+- Process and curing requirements.
+- TDS/SDS and supplier documentation.
+- Calibration data and validated prediction behavior.
+
+Light and dark variants are distinct systems; do not assume they share identical formulation behavior. Allow user-defined categories or variants to be added later. Do not invent technical recipes or default ratios.
+
+## 15.7 Separate Paste Base Formulation module
+
+Provide a dedicated **Paste Base Formulation** module, separate from colorant formulation.
+
+For every paste category, the user must be able to:
+- Create a base recipe from a blank form.
+- Add, edit, remove, or replace ingredients at any time.
+- Enter percentages or quantities.
+- Set a target batch size.
+- Add notes and link TDS/SDS documents.
+- Review calculated weights and percentages.
+- Save versions, duplicates, variants, and effective dates.
+
+Do not pre-populate invented ingredient ratios. A base recipe remains blank until the user supplies actual composition data.
+
+The selected base recipe becomes an input to the color formulation workflow. Colorant formulation is calculated separately and combined with the selected base according to explicit, visible rules.
+
+## 15.8 Batch calculation methods
+
+Support both calculation methods, selectable for each formulation:
+
+1. **Add colorants on top of base paste:** for example, 1,000 g base paste plus 50 g colorants produces 1,050 g final mixture.
+2. **Define final batch total:** for example, a 1,000 g final mixture is distributed between base paste and colorants.
+
+Always identify which method is active. Show ingredient weights and percentages with sufficient precision. Define what the percentage denominator represents. Do not silently normalize or change other ingredients when the user edits a value. If normalization is offered, explain the rule and request/record the user's choice.
+
+## 15.9 Formula percentages, precision, and live editing
+
+- Display the complete formula and its percentage basis clearly.
+- Where the selected formulation definition requires it, the final recipe percentages must total exactly 100% (subject to the application's defined numeric precision and rounding policy).
+- Recalculate dependent weights and totals when the user changes batch size or ingredient values.
+- Keep entered values distinguishable from calculated values.
+- Preserve meaningful small quantities; never display a non-zero, relevant dose as 0.00 g merely because of inadequate display precision.
+- Provide appropriate decimal precision and unit-aware calculations.
+- Warn about invalid, incompatible, or out-of-range inputs.
+- Never silently change ingredient ratios.
+
+## 15.10 Target and formulation color comparison
+
+During formulation work:
+- Keep the original target reference/swatches fixed and visible.
+- Show a separate preview for the current proposed or edited formulation.
+- Update the formulation preview when inputs change, where the model supports it.
+- Display Delta E only when the target and comparison values are in a compatible, documented color space and the calculation method is identified.
+- Identify the Delta E method/version and relevant viewing conditions when available.
+- Do not present an uncalibrated RGB blend as a scientific prediction of printed textile color.
+- Clearly label previews as estimated, simulated, measured, or validated.
+- Preserve the target reference when edits create a new working formula or variant.
+
+## 15.11 Fabric and substrate compensation
+
+Store substrate details that may affect the final appearance, including:
+- Fabric/substrate name and category.
+- Measured CIELAB values and/or spectral reflectance when available.
+- Visual estimates only when measurement is unavailable, clearly marked as estimates.
+- Fiber composition and fabric construction.
+- Finish/treatment.
+- Supplier and lot/batch.
+- Relevant preparation and processing details.
+
+Support separate formulation and compensation histories for white, off-white, grey, black, dyed, and other colored substrates. Consider substrate color together with colorant recipe, paste system, opacity/transparency, coverage, print process, and drying/curing conditions. Support white underbase where relevant.
+
+Show the expected appearance on the selected substrate only to the level supported by the model. Warn when a target may be difficult or impossible with the current materials and process. Distinguish measured/validated compensation from estimates. Preserve substrate-specific trials and adjustments for reuse.
+
+## 15.12 Material and colorant library
+
+Material records should support relevant fields such as:
+- Trade/product name, manufacturer, supplier, and product code.
+- Pigment or dye classification and chemistry, where known.
+- Colour Index identifier, where available and lawful to store.
+- Material family and shade description.
+- Lab and/or spectral data, where available.
+- Tinting strength/color strength.
+- Density, solids content, and other relevant physical properties.
+- Compatibility with paste systems.
+- pH, viscosity, recommended dosage, application conditions, storage, and limitations where relevant.
+- Associated TDS, SDS, supplier documents, and internal notes.
+
+Do not require fields that the user does not know. Preserve the provenance and status of each value. TDS-extracted values must be reviewed and confirmed by the user before being treated as trusted formulation inputs.
+
+## 15.13 Technical References and Document Library
+
+The user must be able to upload and organize:
+- TDS and SDS documents.
+- Supplier documents.
+- Pigment, dye, paste, base, chemical, and auxiliary specifications.
+- Color standards and reference documents.
+- Scientific/technical references.
+- Internal notes and trial reports.
+
+Support metadata, tags, supplier/material links, document date/version, and links to related formulations and trials. Documents must be accessible from the relevant material or formulation workspace. Where automated extraction is available, show extracted values for user review; do not silently treat OCR or AI extraction as verified facts.
+
+## 15.14 Adobe Photoshop and external color workflow integration
+
+Photoshop is an auxiliary color-preparation and data-exchange tool, not a replacement for ColorLab's formulation engine or Pantone licensing.
+
+Where technically feasible and legally permitted, support:
+- User-supplied color values in Lab, RGB, CMYK, and HEX.
+- Import/export of supported Photoshop swatch formats, including ACO and ASE where feasible.
+- Import of user-created palettes and color references.
+- Sampling colors from user-uploaded images.
+- Exporting suitable ColorLab color values or palettes for use in external design tools.
+
+For every imported or sampled color, preserve its source and relevant color-profile metadata when available. Image-sampled values must be labelled as image-derived estimates affected by image quality, embedded profile, editing, lighting/capture conditions, and display conditions. They are not certified physical measurements or automatically verified Pantone values.
+
+A Pantone Connect subscription or Photoshop plug-in does not automatically grant ColorLab permission to copy, import, store, calculate from, or redistribute Pantone libraries. Any workflow involving Pantone data must comply with the applicable license.
+
+## 15.15 Calibration, print trials, and learning from results
+
+The prediction engine must be designed around color science, material behavior, and empirical calibration—not AI-only guesses or simplistic RGB mixing.
+
+The system must support a trial record containing, where available:
+- Target code/system and target Lab/spectral data.
+- Pigments/dyes, product identifiers, and quantities.
+- Base/paste composition and quantities.
+- Batch total and calculation method.
+- Fabric/substrate identity, composition, color, supplier, and lot.
+- Printing process and relevant settings (for example, mesh, coverage, application details).
+- Drying/curing conditions.
+- Measured printed Lab and/or spectral reflectance.
+- Delta E and its calculation method.
+- Visual observations, corrections, operator notes, date, and formula revision.
+
+The model should use these records to compare predicted and actual results and improve future suggestions. A proposed formula is a starting point until validated. Do not show a confidence score unless the underlying data supports a meaningful, calibrated score.
+
+### Spectrophotometer readiness
+A spectrophotometer is not currently available, but the product must be designed to accept measurement data later. The initial release must not be blocked by the absence of the device.
+
+Initially, allow user-entered reference data, lawful external data, TDS information, and manual trial observations. Clearly label estimates and avoid claiming instrument-grade accuracy. Later, support import of Lab/spectral measurements using the instrument's available export formats; the exact instrument model and file format remain to be selected.
+
+### Pilot-first approach
+Do not attempt to build and validate prediction behavior across all 16 paste systems at once. Begin with one or two selected paste systems, a limited set of pigments/dyes, and selected fabrics. Validate prediction accuracy on trial shades not used to fit the model before expanding. Report accuracy by material/paste/substrate combination and mark unsupported combinations as record-keeping only rather than implying prediction capability.
+
+## 15.16 Data management, migration, backup, and reliability
+
+The existing application's saved data must be protected during future redevelopment.
+
+Requirements:
+- Provide reliable backup and restore.
+- Version data formats and record schemas.
+- Provide safe migration tools and preserve original record identifiers and history where practical.
+- Test migrations on copies before applying them to user data.
+- Preserve uploaded files and their associations.
+- Allow export of user-owned records in a documented, reusable format.
+- Clearly identify legacy/manual recipes that have not been calibrated; never relabel them as validated prediction data.
+- Avoid data loss during application upgrades.
+- Provide meaningful validation and error messages.
+
+## 15.17 Initial product use and future expansion
+
+The initial application remains personal-use and single-primary-user. The data model and product structure should leave room for future multi-user operation, additional devices, and broader professional use, without introducing unnecessary complexity into the initial interface.
+
+---
+
+# 16. Updated User Workflows
+
+## Workflow F: Create a target formulation using a Pantone reference
+1. Search for or enter the Pantone code.
+2. Select the correct system (C, TCX, or TPG).
+3. Retrieve the reference from an authorized source, or enter/import lawful user-provided values.
+4. Review source, license/provenance, and available Lab/spectral information.
+5. Select the paste system, base recipe, formulation mode, and substrate.
+6. Calculate a proposed formulation using the selected materials and supported data.
+7. Review weights, percentages, warnings, and the estimated preview.
+8. Save the formula and later record the actual print-trial result.
+
+## Workflow G: Import a color from Photoshop
+1. Prepare or select the color/palette in Photoshop.
+2. Export or copy the supported color values/swatches.
+3. Import them into ColorLab.
+4. Review the imported values, profile, source, and data status.
+5. Select one color as a target/reference for a formulation.
+6. Save the reference with its provenance and proceed through the textile formulation workflow.
+
+## Workflow H: Build a paste base recipe
+1. Select one of the 16 paste systems.
+2. Create a blank base recipe.
+3. Add the actual ingredients and user-known quantities/percentages.
+4. Set the batch size and review calculated totals.
+5. Attach TDS/SDS documents and notes.
+6. Save a version; create a new version for later changes rather than overwriting historical production knowledge.
+
+## Workflow I: Record a print trial and improve a formulation
+1. Open a proposed or existing formulation.
+2. Record the substrate and print-process details.
+3. Print the trial and enter observations or instrument measurements.
+4. Compare the actual result with the target and the predicted result.
+5. Save corrections as a new formula version.
+6. Make the trial data available to the calibration workflow with its provenance and validation status.
+
+---
+
+# 17. Updated Acceptance Criteria
+
+In addition to the original acceptance expectations, ColorLab should be considered aligned with the expanded scope when it can:
+
+1. Distinguish Pantone C, TCX, and TPG references and handle unavailable codes without inventing values.
+2. Use authorized Pantone digital data if a suitable license is obtained, while remaining functional through lawful manual/import alternatives if not.
+3. Record provenance and usage rights for imported color data.
+4. Import supported user-provided Photoshop color values/palettes and label image-sampled colors as estimates.
+5. Maintain distinct Pigment and Dye material classes and their relevant properties.
+6. Offer Available Materials Mode and Smart Material Recommendation Mode.
+7. Maintain all 16 specified paste-system categories with independent technical data and rules.
+8. Create and maintain blank, user-defined paste base recipes without invented default ratios.
+9. Support both approved batch calculation methods.
+10. Display percentages, weights, and small doses with appropriate precision and transparent calculation rules.
+11. Keep target and current formulation previews separate and show Delta E only when the underlying data and method support it.
+12. Associate formulations with substrate properties and substrate-specific trial history.
+13. Upload, organize, review, and link TDS/SDS and other technical references.
+14. Record print trials and measured results for future calibration.
+15. Accept spectrophotometer data in a future-compatible way without requiring a device for the first release.
+16. Preserve legacy records, provide backup/restore, and use versioned data migrations.
+17. Clearly distinguish manual, imported, estimated, calculated, measured, and validated information.
+18. Avoid presenting unvalidated predictions as guaranteed production matches.
+
+---
+
+# 18. Open Decisions to Resolve During Technical Discovery
+
+The following are not to be guessed by the developer. They must be investigated and agreed before the relevant implementation stage:
+
+1. Pantone API/license availability, permitted uses, supported libraries, storage/caching terms, and actual quote.
+2. Initial pilot paste system(s), first pigment/dye set, and first fabric/substrate set.
+3. Spectrophotometer make/model and available export formats when the device is acquired.
+4. Required color-difference method (for example, CIEDE2000), illuminant, observer, and measurement geometry based on the real workflow and instrument.
+5. Initial target accuracy/acceptance threshold, to be set only after reviewing measurement capability and pilot results.
+6. Whether the initial application must operate fully offline or may use permitted online data sources.
+7. Which Photoshop exchange formats are practical to support in the first implementation.
+8. Which legacy data and uploaded files must be migrated, and the verified restore procedure.
+9. The first end-to-end pilot workflow and the real materials/TDS data available to populate it.
+
+These open decisions must be documented with options, trade-offs, dependencies, and a recommendation. Do not silently choose values that materially affect color accuracy, licensing, or preservation of the user's data.
+
+---
+
+# 19. Development Governance and Delivery Principles
+
+- This PRD defines **what** ColorLab should do. A separate Technical Architecture document must define **how** it will be built.
+- Before implementation, the developer must inspect the existing repository and map each requirement to existing functionality, required changes, or new modules.
+- Preserve and extend reusable existing functionality where sound; do not rewrite the project without evidence.
+- Protect the current project with a recoverable baseline and verified backup before migrations or structural changes.
+- Implement in small, testable phases. Each phase must have explicit deliverables, tests, and exit criteria.
+- Do not start implementation merely from this PRD if the user has only requested planning or review. Begin coding only after explicit authorization.
+- Do not claim that a feature is complete because a screen exists; verify its behavior, data persistence, calculations, and failure handling.
+- Do not claim color prediction accuracy until it has been evaluated against actual print trials and independent validation samples.
+- Keep the interface simple while allowing advanced capabilities to live in dedicated workspaces.
+
+**Product north star:** ColorLab should turn trusted color references, real material properties, paste chemistry, substrate information, and measured print experience into increasingly useful textile color formulation recommendations—while keeping every source, assumption, calculation, and limitation visible to the user.
+
+
+---
+
+# 18. Final Consolidated Requirements and Binding Clarifications
+
+This section is part of the authoritative PRD. If an earlier paragraph in this document appears to conflict with this section, this section takes precedence. No approved requirement may be removed, narrowed, or reclassified as out of scope without the user's explicit approval.
+
+## 18.1 Product identity and ambition
+
+ColorLab is a textile-printing color formulation, recipe management, technical-reference, and progressive prediction system. It is not merely:
+- A Pantone lookup tool.
+- A color picker.
+- A recipe notebook.
+- A generic RGB color mixer.
+- An AI chatbot that guesses pigment ratios.
+
+Its central purpose is to help the user move from a target color and a defined textile-printing context toward a technically justified proposed formulation, then record actual print-trial outcomes and improve future formulations through measured and empirical evidence.
+
+The product must clearly distinguish:
+1. Recipe arithmetic and mass-balance calculations.
+2. Color-reference lookup and color-space conversions.
+3. Scientific or model-based formulation predictions.
+4. Empirical calibration based on actual print trials.
+5. Measured results from instruments.
+6. User-entered observations and visual estimates.
+
+These are different levels of evidence and must never be presented as interchangeable.
+
+## 18.2 Approved product scope from the beginning
+
+The initial product architecture and data model must represent all of the following domains:
+- Pigments.
+- Dyes.
+- All 16 printing-paste/ink-system categories.
+- Paste-base recipes and their versions.
+- Colorant formulations.
+- Both formulation modes: Available Materials and Smart Material Recommendation.
+- Both batch-mass calculation methods.
+- Fabric and substrate records and compensation.
+- Pantone and other color-reference records, including lawful manual/import alternatives.
+- Technical data sources, provenance, and usage rights.
+- Technical document library.
+- Formula, recipe, trial, and revision history.
+- Photoshop/external color exchange.
+- Future spectrophotometer measurement import and calibration.
+- Backup, restore, migration, and export.
+
+The architecture must be extensible. Staging implementation or advanced prediction is acceptable; omitting the domain from the underlying data model is not.
+
+## 18.3 The 16 printing-paste and ink-system categories
+
+The following Arabic labels are the approved category names and must be preserved exactly:
+
+1. عجينة مائية فواتح
+2. عجينة مائية غوامق
+3. عجينة بلاستيك فواتح
+4. عجينة بلاستيك غوامق
+5. عجينة بلاستيزول فواتح
+6. عجينة بلاستيزول غوامق
+7. عجينة فوم مائي فواتح
+8. عجينة فوم مائي غوامق
+9. عجينة فوم بلاستيزول فواتح
+10. عجينة فوم بلاستيزول غوامق
+11. عجينة رابر فواتح
+12. عجينة رابر غوامق
+13. عجينة إزالة فواتح
+14. عجينة إزالة غوامق
+15. عجينة فويل
+16. عجينة جليتر
+
+Each category must be independently configurable for relevant:
+- Base and paste composition.
+- Compatible pigments, dyes, auxiliaries, and additives.
+- Opacity, transparency, coverage, and color strength behavior.
+- Application and printing process.
+- Curing/drying requirements.
+- Technical limits, warnings, and material compatibility.
+- Technical documents and supplier references.
+- Calibration records, model support, and validation status.
+
+Light and dark variants must not be assumed to behave identically. User-defined categories and variants may be added later. ColorLab must not fabricate default formulations or ratios for any category.
+
+## 18.4 Pigments and dyes are separate material families
+
+Both Pigments and Dyes are mandatory product domains. They must be separate, explicit material classes, not a single generic colorant type with a label.
+
+Their records and rules must be capable of representing different:
+- Chemistry and classification.
+- Physical and colorimetric properties.
+- Solubility, dispersion, and application behavior.
+- Compatibility with paste systems and auxiliaries.
+- Substrate/fiber suitability.
+- Process and fixation requirements.
+- Stability and limitations.
+- Calibration datasets and prediction models.
+
+The system may implement advanced dye prediction after pigment prediction, or vice versa, but both classes must be represented from the beginning. A capability not yet validated must be clearly marked as not yet supported for prediction rather than being implied to work.
+
+## 18.5 Two mandatory formulation modes
+
+### Available Materials Mode
+The formulation engine must use only materials the user has marked as available and approved in the user's material inventory.
+
+### Smart Material Recommendation Mode
+The engine may recommend new or additional materials if the current inventory cannot adequately reach the target, or if supported evidence indicates a potentially better formulation.
+
+The system must:
+- Explain why each additional material is recommended.
+- Clearly separate available materials from proposed additions.
+- Show the proposed formula and relevant differences.
+- Compare with Available Materials Mode when useful.
+- Avoid claiming a better match without supporting data.
+- Show cost or complexity only when the necessary reliable data exists.
+- Explain uncertainty, compatibility constraints, and unsupported assumptions.
+
+Both modes are approved requirements. Neither is to be treated as a user decision still pending.
+
+## 18.6 Both batch calculation methods are mandatory
+
+Each formulation must allow the user to choose the applicable method:
+
+**Method A — Add colorants on top of base paste:** colorant mass is added to the stated base-paste mass; the final mass is the sum.
+
+**Method B — Defined final batch mass:** the final target mass is fixed and distributed between base paste and colorants/other ingredients.
+
+The application must show which method is active, define the percentage denominator, calculate ingredient masses correctly, and preserve adequate precision. Neither method may be removed or forced as the only method.
+
+## 18.7 Independent Paste Base Formulation
+
+Paste Base Formulation is a distinct module, separate from colorant formulation.
+
+For each of the 16 paste-system categories, the user can create a blank base recipe and:
+- Add, edit, remove, or replace ingredients.
+- Enter quantities or percentages.
+- Set a batch size.
+- Attach TDS/SDS and technical references.
+- Add notes and process information.
+- Review calculated totals and percentages.
+- Save versions, variants, and effective dates.
+
+No default ratios may be invented or preloaded as factual recipes. User-entered base compositions are the source of truth until supported by validated data.
+
+The colorant formula and paste-base recipe must remain separately identifiable and must be combined only according to explicit, visible calculation rules.
+
+## 18.8 Pantone and reference data policy
+
+Pantone families in scope:
+- Pantone Solid Coated (C).
+- Pantone Fashion, Home + Interiors Cotton (TCX).
+- Pantone Fashion, Home + Interiors Paper Green (TPG).
+
+If the user enters a number without a system suffix, the interface must show available matching systems and request a system selection. The system must preserve the exact code and system. It must not invent a missing code or silently map between C, TCX, and TPG.
+
+Official Pantone integration is a planned, optional authorized integration—not a technical or operational dependency that prevents ColorLab from working. The product should pursue the official Pantone API or another explicitly authorized route if the license is suitable.
+
+Before using an official source, the applicable license must be checked for search, display, storage/cache, updates, calculation use, user/device limits, and internal or commercial distribution. A Pantone Connect subscription or Photoshop plugin subscription must not be assumed to grant embedding or redistribution rights.
+
+If licensing is unavailable, unsuitable, or too costly, ColorLab must continue through lawful alternatives:
+- Manual entry of reference codes and color values.
+- Import of data the user is legally entitled to use.
+- User-created references and measured values.
+- Other lawfully accessible references.
+
+For every imported or user-entered reference, preserve source, provider/owner, version/date, provenance, and usage-rights notes. Do not bundle or redistribute unlicensed Pantone datasets.
+
+A Pantone reference is a target reference, not a guaranteed textile-printing recipe. A screen swatch is an approximation, not a physical print guarantee.
+
+## 18.9 Multi-source technical and color data
+
+The formulation engine must not rely on one website, one database, TDS documents alone, or AI-generated assumptions.
+
+Potential source classes include:
+- Official pigment, dye, chemical, and paste manufacturers.
+- Manufacturer TDS and SDS.
+- Standards bodies and recognized color-science references.
+- CIE colorimetric references and applicable ISO standards.
+- Colour Index information where lawfully accessible.
+- Scientific and technical publications.
+- Validated industry databases.
+- Licensed Pantone sources.
+- User-provided and measured laboratory/print-trial data.
+
+Every technical value must retain, where available:
+- Value and unit.
+- Applicable material, product, paste system, substrate, and process.
+- Source and document/reference identifier.
+- URL, version, publication date, or retrieval date.
+- Data status: official, measured, user-entered, imported, estimated, calculated, or empirically validated.
+- Applicability, reliability, and usage-rights notes.
+
+Conflicting values must be visible with their sources. The system must not silently average incompatible values or select one without a documented applicability/priority rule. Online availability does not establish technical accuracy or reuse rights.
+
+## 18.10 Scientific formulation and prediction principles
+
+The formulation engine must be based on relevant color science, material behavior, and empirical calibration for textile printing.
+
+It must account for the selected combination of:
+- Pigment or dye identity and properties.
+- Paste/ink chemistry and system.
+- Base-paste composition.
+- Substrate/fiber type and substrate color.
+- Opacity, transparency, coverage, and underbase where relevant.
+- Printing/application process and relevant settings.
+- Drying, curing, or fixation conditions.
+- Available measured and trial data.
+
+Candidate physical or empirical models, including reflectance-based approaches such as Kubelka–Munk where their assumptions are appropriate, may be evaluated by engineering. No single model must be assumed to apply universally to every pigment, dye, paste system, substrate, and process.
+
+The engine must distinguish:
+- Established and validated capability.
+- Model-supported but not yet sufficiently validated capability.
+- Experimental/estimated capability.
+- Unsupported combinations where only record-keeping is available.
+
+Do not use simplistic RGB averaging as a substitute for textile formulation science. Do not claim exact matching or production readiness without supporting evidence. Do not display a confidence score unless it is meaningful and calibrated against relevant validation data.
+
+## 18.11 Fabric and substrate compensation
+
+Substrate is a core formulation variable, not an optional note.
+
+Support records for white, off-white, grey, black, dyed, and other colored fabrics/substrates. Store, where available:
+- Substrate color and measured CIELAB and/or spectral reflectance.
+- Visual estimate when measurement is unavailable, clearly labelled as an estimate.
+- Fiber composition and fabric construction.
+- Finish/treatment.
+- Supplier, lot, and batch.
+- Relevant preparation and process details.
+
+The model must consider substrate color together with the selected colorants, paste system, opacity/transparency, coverage, print process, and drying/curing. Support white underbase where relevant.
+
+Preserve substrate-specific trials and adjustments. Warn when the requested target may be difficult or impossible with the available materials and process. Do not present estimated compensation as validated.
+
+## 18.12 Calibration and print-trial learning
+
+ColorLab must support empirical trial records that can include:
+- Target code/system and target Lab/spectral data.
+- Pigment/dye identifiers and quantities.
+- Paste/base composition and quantities.
+- Batch total and calculation method.
+- Substrate identity, composition, color, supplier, and lot.
+- Printing process and settings, including relevant mesh/coverage/application information.
+- Drying/curing/fixation conditions.
+- Measured printed Lab and/or spectral reflectance.
+- Delta E method and result.
+- Visual observations, corrections, operator notes, date, and formula revision.
+
+Trial data must remain traceable to the exact formula, material records, substrate, paste system, and process conditions. The model may use suitable trial data to improve future suggestions, with validation that avoids simply testing on the same data used for fitting.
+
+A spectrophotometer is not currently available. The first usable product must not depend on having one. Design for future import of Lab/spectral measurements and instrument metadata. Initial use may rely on user-entered values, lawful reference data, TDS information, and manual trial observations, clearly labelled by evidence status.
+
+The specific first calibration pilot (paste system, pigments/dyes, fabrics, shades, and accuracy target) is **not yet approved**. It must remain a proposal until the user's available materials and TDS documents have been reviewed and the user explicitly approves the pilot.
+
+## 18.13 Photoshop and external color workflow
+
+Photoshop integration is a supporting workflow, not a replacement for ColorLab's textile formulation engine or Pantone licensing.
+
+Where technically feasible and lawful, support:
+- Typed/imported Lab, RGB, CMYK, and HEX values.
+- User-created palettes.
+- ACO and ASE swatch import/export where feasible.
+- Color sampling from user-provided images.
+- Export of suitable ColorLab color references/palettes for external design tools.
+
+Preserve embedded color-profile and source information where available. Image-sampled values must be labelled as image-derived estimates, affected by image editing, profile, image quality, capture/lighting, and display conditions. They are not certified physical measurements or verified Pantone values.
+
+ACB, live Photoshop plugins, or deeper integrations are not mandatory unless later justified and approved. Any Pantone-related transfer must comply with the applicable Pantone license.
+
+## 18.14 Precision, calculation integrity, and color comparison
+
+The application must:
+- Show percentages and weights with sufficient decimal precision.
+- Never display a meaningful non-zero dose as 0.00 g solely due to display rounding.
+- Make percentage denominator and batch calculation method explicit.
+- Keep user-entered values distinct from calculated values.
+- Recalculate dependent values consistently when batch size or ingredient values change.
+- Never silently change or normalize other ingredients.
+- Explain normalization and obtain user choice before applying it.
+- Keep the target reference fixed and separately display the current formulation preview.
+- Label color previews as estimated, simulated, measured, or validated.
+- Show Delta E only when inputs are compatible and the method/color space is identified; identify the method (for example, CIEDE2000 where selected) and relevant viewing conditions where available.
+
+## 18.15 Data storage, offline use, migration, and protection
+
+The product should be usable for its core local workflows without requiring a continuous internet connection. Online services may be used for optional integrations, authorized reference lookup, updates, or other clearly identified online functions.
+
+The existing application's data must be protected during redevelopment:
+- Inventory and inspect existing data before migration.
+- Back up before any migration or upgrade.
+- Test migration on copies first.
+- Preserve original record IDs, values, names, notes, dates, and relationships wherever possible.
+- Preserve uploaded documents and their links.
+- Mark legacy formulas as manual/uncalibrated unless evidence supports a stronger status.
+- Do not infer missing Pantone systems, Lab values, substrate data, or validation status.
+- Provide reliable backup, restore, and user-owned data export.
+- Version data formats and migration steps.
+- Validate integrity after restore or migration.
+- Avoid silent destructive changes.
+
+The specific database technology is an engineering decision. The developer must compare stable, maintained options suitable for a Windows desktop application and justify the choice for reliability, migrations, backup, packaging, and long-term maintenance. Do not select a release-candidate or unstable database feature as a foundation without a documented risk assessment and explicit approval.
+
+## 18.16 Welcome screen — final approved wording and timing
+
+The opening experience must:
+- Last exactly four seconds, including transition to the dashboard.
+- Show the ColorLab identity/wordmark.
+- Display the exact phrase **“Welcome to ColorLab”**.
+- Display the exact personal greeting **“Eng Abdelrahman Sayed”**.
+- Use a refined, calm, elegant professional visual style with subtle CMYK-inspired accents.
+- Transition automatically to the dashboard without user action.
+
+The two exact text strings must be preserved. The animation must not become longer than four seconds or require a dismissal click.
+
+## 18.17 Personal-first product with expansion readiness
+
+The first release is for one primary user and personal/internal use. The product should avoid unnecessary multi-user complexity in the initial interface while preserving a path to future multi-user, multi-device, and broader professional use.
+
+## 18.18 Development governance and change control
+
+The developer must:
+1. Treat this PRD as the primary product source of truth.
+2. Review the existing source code before proposing replacement or migration.
+3. Separate existing implemented behavior from planned requirements.
+4. Produce a traceability matrix linking every requirement to its module, data entities, implementation phase, and acceptance test.
+5. Identify technical risks, dependencies, and genuinely unresolved user decisions.
+6. Label technical recommendations separately from user-approved requirements.
+7. Never treat a staged implementation phase as permission to delete or omit a requirement.
+8. Never change the product scope or approved wording without documenting the change and obtaining the user's approval.
+9. Work in reviewable phases with tests, backups, and acceptance checks.
+10. Make no source-code or project-file changes until the user explicitly authorizes implementation.
+
+## 18.19 Decisions already approved — do not ask the user to choose again
+
+The following are approved requirements:
+- Personal-first application with future expansion readiness.
+- Arabic and English interface.
+- Clean modular interface and contextual Arabic help for English technical terms.
+- Exact four-second welcome experience and approved wording.
+- Pantone C, TCX, and TPG reference handling.
+- Lawful Pantone fallback if official licensing is unavailable or unsuitable.
+- Multi-source technical data with provenance and rights.
+- Both Pigments and Dyes.
+- All 16 paste-system categories represented from the beginning.
+- Separate Paste Base Formulation module with blank user-controlled recipes.
+- Available Materials Mode and Smart Material Recommendation Mode.
+- Both batch calculation methods.
+- Fabric and substrate compensation.
+- Photoshop/external color workflow support.
+- Future spectrophotometer import and empirical calibration.
+- Formula/document/trial history, data integrity, backup, restore, migration, and export.
+- No invented default recipes or unsupported claims of color accuracy.
+
+Do not ask the user to re-approve these items as if they were undecided.
+
+## 18.20 Items that remain genuinely open
+
+These items require review, evidence, or a future user decision; they must not be silently assumed:
+- Which exact materials and TDS documents are available for the initial working dataset.
+- Which paste system(s), colorants, fabrics, and target shades should form the first calibration pilot.
+- The accuracy target for the pilot, set only after repeatability and measurement conditions are understood.
+- The future spectrophotometer make/model and its export formats.
+- Whether and when a Pantone license is commercially and legally suitable, subject to Pantone's terms and quote.
+- Whether deeper Photoshop integration beyond file/value exchange is worth its cost and maintenance.
+- Any business/commercial distribution model beyond the initial personal-use application.
+
+Engineering may recommend solutions for technical choices such as database, framework, packaging, and test strategy, but must explain trade-offs and risks. These technical recommendations do not alter approved product requirements.
+
+---
+
+# 19. Product-Level Phasing Principles
+
+This section guides prioritization without removing any approved scope.
+
+## 19.1 Foundation and protection
+Understand the current project, establish tests, protect existing data, correct calculation precision issues, and define reliable backup/restore and migration procedures.
+
+## 19.2 Core data and workflow foundation
+Establish maintainable records and relationships for all 16 paste systems, Pigments, Dyes, paste bases, colorants, substrates, documents, formulas, references, trials, provenance, and revisions. Advanced prediction is not required to be complete in this phase, but the underlying product model must support the full approved scope.
+
+## 19.3 Practical formulation and recipe workflows
+Deliver the user-controlled paste-base module, both batch methods, both formulation modes, material library, formula library, and clear calculation behavior.
+
+## 19.4 Reference and external workflow
+Implement Pantone reference handling through licensed data if authorized, plus lawful manual/import alternatives. Add supported Photoshop value/palette exchange where feasible.
+
+## 19.5 Measurement and calibration readiness
+Support trial records, Lab/spectral fields, Delta E with a documented method, measurement metadata, and future spectrophotometer imports.
+
+## 19.6 Validated prediction in stages
+Introduce prediction only for material/paste/substrate/process combinations supported by sufficient data. Begin with a pilot only after reviewing the user's actual materials and obtaining approval. Expand through measured trials and validation.
+
+The above phases are an implementation sequence, not a reduction in the approved final product scope. The developer must provide a requirement-to-phase matrix and explain dependencies.
+
+---
+
+# 20. Final Product Acceptance Checklist
+
+ColorLab's final product scope is not considered satisfied unless the following are addressed:
+
+1. The app opens with the exact approved four-second welcome experience.
+2. Arabic and English are supported consistently, with concise contextual Arabic help.
+3. Navigation is clean, modular, and not overloaded.
+4. Color formulation is distinct from simple recipe arithmetic.
+5. Pantone C, TCX, and TPG are handled as distinct systems, without invented mappings.
+6. Official Pantone integration is used only with appropriate authorization; lawful manual/import alternatives remain available.
+7. Technical values preserve source, version, status, applicability, and usage rights.
+8. Pigments and Dyes are distinct supported material classes.
+9. All 16 paste-system categories are represented and independently configurable.
+10. Paste Base Formulation is a separate user-controlled module with no fabricated default ratios.
+11. Available Materials Mode and Smart Material Recommendation Mode are both available.
+12. Both approved batch calculation methods are available.
+13. Ingredient weights, percentages, totals, and precision are reliable and transparent.
+14. Target and proposed-formula previews are separate and evidence-labelled.
+15. Delta E is calculated only with a documented compatible method and inputs.
+16. Fabric/substrate color, composition, finish, lot, coverage, and process effects can be represented.
+17. Material records support relevant pigment/dye, chemistry, colorimetric, physical, compatibility, and process data.
+18. TDS/SDS documents can be uploaded, organized, linked, and reviewed; extracted facts require user confirmation.
+19. Photoshop/external color values and supported swatch exchange are available within technical and legal limits.
+20. Print trials and measured results can be recorded and traced to formula, materials, substrate, paste, and process.
+21. The product is ready for future spectrophotometer data import without requiring the device for initial use.
+22. Prediction capability is clearly limited to validated combinations; unsupported combinations are not presented as reliable predictions.
+23. Formula variants, revisions, history, and original records are preserved.
+24. Existing data can be safely migrated, backed up, restored, and exported.
+25. No approved requirement has been silently removed, weakened, or reclassified as optional.
+26. The product remains practical for one primary user while preserving future expansion readiness.
+
+---
+
+**End of ColorLab Master PRD — Version 3.0 (Final Consolidated Requirements).**

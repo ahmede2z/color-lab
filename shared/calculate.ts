@@ -28,7 +28,7 @@ const TOLERANCE = 0.01
 const ROUNDING = 1e-9 // absorbs binary fractions such as 0.1 + 0.2
 
 const sum = (values: (number | null)[]) => values.reduce<number>((total, value) => total + (value ?? 0), 0)
-const compare = (difference: number) => (Math.abs(difference) <= TOLERANCE + ROUNDING ? 'match' : 'mismatch')
+const compare = (difference: number, tolerance = TOLERANCE) => (Math.abs(difference) <= tolerance + ROUNDING ? 'match' : 'mismatch')
 
 export function calculate(input: CalculationInput): Calculation {
   return input.entry === 'weight' ? fromWeights(input) : fromShares(input)
@@ -38,6 +38,8 @@ function fromWeights({ batch, lines }: CalculationInput): Calculation {
   const totalWeight = sum(lines.map((line) => line.quantity))
   const isEmpty = totalWeight <= 0
   const difference = batch === null || isEmpty ? null : totalWeight - batch
+  // 0.01 g, but no more than 0.01% of the batch, so a missing dose shows in a small batch too.
+  const tolerance = Math.min(TOLERANCE, (batch ?? 0) * 0.0001)
   return {
     lines: lines.map(({ key, quantity }) => ({
       key,
@@ -47,7 +49,7 @@ function fromWeights({ batch, lines }: CalculationInput): Calculation {
     totalWeight,
     totalShare: isEmpty ? null : 100,
     difference,
-    status: isEmpty ? 'empty' : difference === null ? 'open' : compare(difference),
+    status: isEmpty ? 'empty' : difference === null ? 'open' : compare(difference, tolerance),
   }
 }
 

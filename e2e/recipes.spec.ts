@@ -243,3 +243,23 @@ test('Settings stays in reach on a long recipe', async ({ page, url, api }) => {
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
   await expect(settings).toBeInViewport()
 })
+
+test('a very small dose is shown and saved', async ({ page, url, api }) => {
+  await api.english()
+  const { id } = await api.add('recipes', paste('Tint', {
+    entry: 'percent', batch: 10, fillKey: 'a', ingredients: [ingredient('a', 'Base', null), ingredient('b', 'Colorant', 0.04)],
+  }))
+  await page.goto(`${url}/recipes/${id}`)
+  await expect(row(page, 2)).toContainText('0.004 g')
+  await page.goto(`${url}/recipes/${id}/versions/1`)
+  await expect(row(page, 2)).toContainText('0.004 g')
+  await page.goto(`${url}/recipes/${id}/versions/1/prepare`)
+  await expect(page.getByRole('button', { name: 'Print' })).toBeVisible()
+  await expect(row(page, 2)).toContainText('0.004 g')
+  await page.goto(`${url}/recipes/${id}`)
+  await page.getByRole('radio', { name: 'Weight' }).check()
+  await expect(row(page, 2).getByLabel('Weight')).toHaveValue('0.004')
+  await save(page)
+  await saved(page)
+  expect((await api.list('recipes'))[0]).toMatchObject({ entry: 'weight', ingredients: [{ quantity: 9.996 }, { quantity: 0.004 }] })
+})
