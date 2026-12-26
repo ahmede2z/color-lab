@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
-import { createReadStream, createWriteStream } from 'node:fs'
-import { access, mkdir, readdir, rm } from 'node:fs/promises'
+import { createReadStream, createWriteStream, type Dirent } from 'node:fs'
+import { access, lstat, mkdir, readdir, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -35,13 +35,18 @@ export const backupFolder = (dataDir: string) => `${path.resolve(dataDir)}-backu
 /** The names ColorLab gives a file while saving it. A document the user named .tmp has a number in front instead. */
 const isLeftover = (file: string) => /(^|\/|\.json\.)[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.tmp$/.test(file)
 
+/** Node lists files and folders that OneDrive keeps in the cloud as links. Only lstat tells them from real links. */
+const typeOf = async (folder: string, entry: Dirent) =>
+  entry.isFile() || entry.isDirectory() ? entry : lstat(path.join(folder, entry.name))
+
 /** The path of every file in a folder, written with "/". */
 async function listFiles(root: string, folder = ''): Promise<string[]> {
   const files: string[] = []
   for (const entry of await readdir(path.join(root, folder), { withFileTypes: true })) {
     const name = folder ? `${folder}/${entry.name}` : entry.name
-    if (entry.isDirectory()) files.push(...await listFiles(root, name))
-    else if (entry.isFile()) files.push(name)
+    const type = await typeOf(path.join(root, folder), entry)
+    if (type.isDirectory()) files.push(...await listFiles(root, name))
+    else if (type.isFile()) files.push(name)
     // Leaving it out silently would make an incomplete backup look complete.
     else throw new Error(`Cannot copy ${path.join(root, name)}: it is a link, not a file`)
   }
@@ -159,7 +164,9 @@ export class BackupStore {
     })
     const found: { name: string; manifest: Manifest }[] = []
     const damaged: string[] = []
-    for (const { name } of entries.filter((entry) => entry.isDirectory() && !entry.name.endsWith('.tmp'))) {
+    for (const entry of entries) {
+      const { name } = entry
+      if (name.endsWith('.tmp') || !(await typeOf(this.#folder, entry)).isDirectory()) continue
       const manifest = await readJson(path.join(this.#folder, name, 'backup.json'), manifestSchema).catch(() => null)
       if (manifest) found.push({ name, manifest })
       else damaged.push(name)

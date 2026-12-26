@@ -1,4 +1,4 @@
-import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { beforeEach, expect, test, vi } from 'vitest'
@@ -20,6 +20,23 @@ vi.mock('./files.ts', async (importOriginal) => {
   }
 })
 
+// Lets a test see files and folders the way Node lists the ones OneDrive keeps in the cloud: as links.
+const oneDrive = vi.hoisted(() => ({ on: false }))
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const fs = await importOriginal<typeof import('node:fs/promises')>()
+  const readdir = async (...args: Parameters<typeof fs.readdir>) => {
+    const entries: unknown[] = await fs.readdir(...args)
+    if (oneDrive.on) {
+      for (const entry of entries) {
+        if (typeof entry === 'string') continue
+        Object.assign(entry as object, { isFile: () => false, isDirectory: () => false, isSymbolicLink: () => true })
+      }
+    }
+    return entries
+  }
+  return { ...fs, readdir }
+})
+
 const sample = path.join(import.meta.dirname, 'fixtures', 'data-v1')
 const id = '22ba4063-d7dd-4f21-bf22-807cfdf7b6cd'
 
@@ -27,6 +44,7 @@ let dataDir: string
 let backups: BackupStore
 beforeEach(async () => {
   held.isHeld = () => false
+  oneDrive.on = false
   dataDir = path.join(await mkdtemp(path.join(tmpdir(), 'colorlab نسخ ')), 'my data')
   await cp(sample, dataDir, { recursive: true })
   backups = new BackupStore(dataDir)
@@ -213,4 +231,38 @@ test('a restore does not go ahead when the current work cannot be backed up', as
   await expect(backups.restore(name)).rejects.toThrow('held by another program')
   expect(await snapshot(dataDir)).toEqual(before)
   expect(await siblings()).toEqual(['my data', 'my data-backups'])
+})
+
+test('work from version 0.1.0 kept in OneDrive is backed up and marked', async () => {
+  const before = await snapshot(dataDir)
+  oneDrive.on = true
+  await prepareData(dataDir)
+  const { backups: [backup] } = await backups.list()
+  oneDrive.on = false
+  expect(backup).toMatchObject({ reason: 'before-update' })
+  expect(await snapshot(inBackup(backup!.name, 'data'))).toEqual(before)
+  expect(await readFormat(dataDir)).toBe(2)
+})
+
+test('backups kept in OneDrive are listed and restored', async () => {
+  await prepareData(dataDir)
+  const before = await snapshot(dataDir)
+  const backup = await backups.create('manual')
+  await mkdir(inBackup('no manifest'))
+  await writeFile(inBackup('note.txt'), 'mine')
+  await writeFile(path.join(dataDir, 'extra.json'), '{}')
+  oneDrive.on = true
+  const list = await backups.list()
+  await backups.restore(backup.name)
+  oneDrive.on = false
+  expect(list.backups).toContainEqual(backup)
+  expect(list.damaged).toEqual(['no manifest'])
+  expect(await snapshot(dataDir)).toEqual(before)
+})
+
+test('a real link inside the data folder is still refused', async () => {
+  const outside = path.join(path.dirname(dataDir), 'outside')
+  await mkdir(outside)
+  await symlink(outside, path.join(dataDir, 'linked'), 'junction')
+  await expect(backups.create('manual')).rejects.toThrow('it is a link, not a file')
 })
