@@ -8,7 +8,7 @@ import { formatDateTime } from '../labels.ts'
 import type { StringKey } from '../strings.ts'
 import { Dialog } from '../ui/Dialog.tsx'
 import { Help } from '../ui/Help.tsx'
-import { DamagedFiles, LoadStatus } from '../ui/Status.tsx'
+import { LoadStatus } from '../ui/Status.tsx'
 import { useLoad } from '../useLoad.ts'
 
 const reasonNames: Record<BackupReason, StringKey> = {
@@ -89,7 +89,12 @@ export function Backups() {
         <>
           <p className="hint">{t('backupHint')}</p>
           <p className="file-path"><bdi dir="ltr">{load.data.folder}</bdi></p>
-          <DamagedFiles files={load.data.damaged} />
+          {load.data.damaged.length > 0 && (
+            <div className="unusable">
+              <p>{t('unusableBackups')}</p>
+              <ul>{load.data.damaged.map((name) => <li key={name}><bdi>{name}</bdi></li>)}</ul>
+            </div>
+          )}
           {load.data.backups.length === 0 ? <p className="hint">{t('noBackups')}</p> : (
             <ul className="deleted">
               {load.data.backups.map((backup) => {

@@ -1,4 +1,4 @@
-import { readdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { Page } from '@playwright/test'
 import { expect, heading, test } from './setup.ts'
@@ -61,7 +61,9 @@ test('a changed backup is refused', async ({ page, url, api, dataDir }) => {
 
   await writeFile(path.join(folder, name!, 'backup.json'), '{')
   await page.reload()
-  await expect(page.getByRole('alert')).toContainText(name!)
+  await expect(page.getByText('These folders in the backups folder are not usable backups, so they cannot be restored. Your current work is not affected:')).toBeVisible()
+  await expect(page.getByRole('listitem').filter({ hasText: name! })).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
   await expect(page.getByText('Made by you')).toHaveCount(0)
 })
 
@@ -98,9 +100,12 @@ test('records can be exported', async ({ page, url, api }) => {
   expect(content.collections.materials).toMatchObject([{ name: 'Clear base' }])
 })
 
-test('backups work in Arabic and fit a narrow window', async ({ page, url }) => {
+test('backups work in Arabic and fit a narrow window', async ({ page, url, dataDir }) => {
+  await mkdir(`${dataDir}-backups/نسخة قديمة`, { recursive: true })
   await page.setViewportSize({ width: 390, height: 800 })
   await page.goto(`${url}/settings`)
+  await expect(page.getByText('هذه المجلدات الموجودة في مجلد النسخ ليست نسخًا صالحة، لذلك لا يمكن استعادتها. أعمالك الحالية لم تتأثر:')).toBeVisible()
+  await expect(page.getByRole('listitem').filter({ hasText: 'نسخة قديمة' })).toBeVisible()
   await page.getByRole('button', { name: 'إنشاء نسخة احتياطية الآن' }).click()
   await expect(page.getByText('تم إنشاء النسخة والتحقق منها.')).toBeVisible()
   await backupRow(page, 'أنشأتها أنت').getByRole('button', { name: /^استعادة/ }).click()
