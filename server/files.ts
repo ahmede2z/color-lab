@@ -17,17 +17,21 @@ export function errorCode(error: unknown): string | undefined {
 }
 
 // Virus scanners and OneDrive can hold a file open for a moment on Windows.
-export async function renameWithRetry(from: string, to: string) {
-  for (let attempt = 1; ; attempt++) {
+export async function renameWithRetry(from: string, to: string, waitLimit = 600) {
+  for (let waited = 0, pause = 40; ; pause = Math.min(pause + 40, 500)) {
     try {
       return await rename(from, to)
     } catch (error) {
       const busy = ['EPERM', 'EACCES', 'EBUSY'].includes(errorCode(error) ?? '')
-      if (!busy || attempt === 6) throw error
-      await delay(attempt * 40)
+      if (!busy || waited >= waitLimit) throw error
+      await delay(pause)
+      waited += pause
     }
   }
 }
+
+/** Windows refuses to move a folder while any file in it is open, and new files are scanned and synced one by one. */
+export const moveFolder = (from: string, to: string) => renameWithRetry(from, to, 20_000)
 
 export const removeFolder = (folder: string) => rm(folder, { recursive: true, force: true, maxRetries: 5 })
 

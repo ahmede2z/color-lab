@@ -12,18 +12,18 @@ import { prepareData } from './data-folder.ts'
 import { RecordStore } from './records.ts'
 import { snapshot } from './snapshot.ts'
 
-// Lets a test make chosen renames fail or wait, and hold a save just before it is written.
+// Lets a test make chosen folder moves fail or wait, and hold a save just before it is written.
 const disk = vi.hoisted(() => ({
-  beforeRename: async (_from: string): Promise<void> => {},
+  beforeMove: async (_from: string): Promise<void> => {},
   beforeWrite: async (_file: string): Promise<void> => {},
 }))
 vi.mock('./files.ts', async (importOriginal) => {
   const files = await importOriginal<typeof import('./files.ts')>()
   return {
     ...files,
-    renameWithRetry: async (from: string, to: string) => {
-      await disk.beforeRename(from)
-      return files.renameWithRetry(from, to)
+    moveFolder: async (from: string, to: string) => {
+      await disk.beforeMove(from)
+      return files.moveFolder(from, to)
     },
     writeJsonAtomic: async (file: string, value: unknown) => {
       await disk.beforeWrite(file)
@@ -43,7 +43,7 @@ let parent: string
 let dataDir: string
 let app: FastifyInstance
 beforeEach(async () => {
-  disk.beforeRename = disk.beforeWrite = async () => {}
+  disk.beforeMove = disk.beforeWrite = async () => {}
   parent = await mkdtemp(path.join(tmpdir(), 'colorlab backup routes '))
   dataDir = path.join(parent, 'data')
   await cp(sample, dataDir, { recursive: true })
@@ -74,7 +74,7 @@ const fail = () => { throw Object.assign(new Error('held by another program'), {
 function holdMove() {
   const reached = Promise.withResolvers<void>()
   const go = Promise.withResolvers<void>()
-  disk.beforeRename = async (from) => {
+  disk.beforeMove = async (from) => {
     if (from !== dataDir) return
     reached.resolve()
     await go.promise
@@ -188,7 +188,7 @@ test('a cancelled download lets a restore go on', async () => {
 
 test('a download held open too long stops a backup or restore from starting, and saving goes on', async () => {
   await app.close()
-  app = buildApp({ dataDir, waitLimit: 100 })
+  app = buildApp({ dataDir, waitLimit: 1000 })
   const name = await makeBackup()
   const reading = await startReading()
   const before = await snapshot(parent)
@@ -333,9 +333,9 @@ test('refused, unknown, failed and HEAD requests do not hold up a restore', asyn
   expect(await restore(name)).toMatchObject(restored)
 })
 
-test.each<[string, (from: string) => boolean]>([
+test.each<[string, (file: string) => boolean]>([
   ['the work cannot be moved back', (from) => /\.(restoring|replaced)$/.test(from)],
-  ['the restored work cannot be prepared', (from) => /before-update( \d+)?\.tmp$/.test(from)],
+  ['the restored work cannot be prepared', (file) => path.basename(file) === 'format.json'],
 ])('when %s, nothing is saved until ColorLab restarts', async (_fault, isHeld) => {
   const log = vi.spyOn(console, 'error').mockImplementation(() => {})
   const name = await makeBackup()
@@ -345,7 +345,7 @@ test.each<[string, (from: string) => boolean]>([
   await moving.reached
   const waiting = send('POST', 'suppliers', supplier)
   expect(await pending(waiting)).toBe('pending')
-  disk.beforeRename = async (from) => { if (isHeld(from)) fail() }
+  disk.beforeMove = disk.beforeWrite = async (file) => { if (isHeld(file)) fail() }
   moving.go()
   expect(await first).toMatchObject({ status: 500, body: { error: 'restart-needed' } })
   expect(log).toHaveBeenCalledOnce()
@@ -363,7 +363,7 @@ test.each<[string, (from: string) => boolean]>([
   expect((await send('GET', 'health')).status).toBe(200)
   expect(await snapshot(parent)).toEqual(before)
 
-  disk.beforeRename = async () => {}
+  disk.beforeMove = disk.beforeWrite = async () => {}
   await prepareData(dataDir)
   const restarted = buildApp({ dataDir })
   expect((await restarted.inject({ url: '/api/suppliers', headers: { host } })).json().records).toHaveLength(1)
@@ -373,7 +373,7 @@ test.each<[string, (from: string) => boolean]>([
 test('a restore that fails before anything is moved leaves ColorLab working', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   const name = await makeBackup()
-  disk.beforeRename = async (from) => { if (from === dataDir) fail() }
+  disk.beforeMove = async (from) => { if (from === dataDir) fail() }
   expect(await restore(name)).toMatchObject({ status: 500, body: { error: 'failed' } })
   expect((await setLanguage('ar')).status).toBe(200)
 })

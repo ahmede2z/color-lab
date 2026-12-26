@@ -1,3 +1,5 @@
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -7,15 +9,23 @@ import { NewerDataError, prepareData, readFormat } from './data-folder.ts'
 import { NotFoundError } from './records.ts'
 import { snapshot } from './snapshot.ts'
 
-// Lets a test make chosen renames fail, as Windows does when another program holds a file.
-const held = vi.hoisted(() => ({ isHeld: (_from: string): boolean => false }))
+// Lets a test make chosen folder moves and saves fail, as Windows does when another program holds a file, or act just before a move.
+const held = vi.hoisted(() => ({
+  isHeld: (_from: string): boolean => false,
+  beforeMove: async (_from: string): Promise<void> => {},
+}))
 vi.mock('./files.ts', async (importOriginal) => {
   const files = await importOriginal<typeof import('./files.ts')>()
   return {
     ...files,
-    renameWithRetry: async (from: string, to: string) => {
+    moveFolder: async (from: string, to: string) => {
       if (held.isHeld(from)) throw Object.assign(new Error('held by another program'), { code: 'EPERM' })
-      return files.renameWithRetry(from, to)
+      await held.beforeMove(from)
+      return files.moveFolder(from, to)
+    },
+    writeJsonAtomic: async (file: string, value: unknown) => {
+      if (held.isHeld(file)) throw Object.assign(new Error('held by another program'), { code: 'EPERM' })
+      return files.writeJsonAtomic(file, value)
     },
   }
 })
@@ -44,6 +54,7 @@ let dataDir: string
 let backups: BackupStore
 beforeEach(async () => {
   held.isHeld = () => false
+  held.beforeMove = async () => {}
   oneDrive.on = false
   dataDir = path.join(await mkdtemp(path.join(tmpdir(), 'colorlab نسخ ')), 'my data')
   await cp(sample, dataDir, { recursive: true })
@@ -51,6 +62,12 @@ beforeEach(async () => {
 })
 
 const inBackup = (name: string, ...parts: string[]) => path.join(backupFolder(dataDir), name, ...parts)
+/** Another program opens a file, as a virus scanner does, and closes it 1.5 seconds later. */
+async function openElsewhere(file: string) {
+  const program = "fs.openSync(process.argv[1]); console.log('open'); setTimeout(() => process.exit(), 1500)"
+  const child = spawn(process.execPath, ['-e', program, file], { stdio: ['ignore', 'pipe', 'inherit'] })
+  await once(child.stdout, 'data')
+}
 const siblings = async () => (await readdir(path.dirname(dataDir))).sort()
 
 async function editManifest(name: string, change: (manifest: any) => void) {
@@ -80,6 +97,15 @@ test('a restore can be undone', async () => {
   const undo = (await backups.list()).backups.find((b) => b.reason === 'before-restore')!
   await backups.restore(undo.name)
   expect(await snapshot(dataDir)).toEqual(later)
+})
+
+test('restoring a version 0.1.0 backup again and again adds only the backups that undo it', async () => {
+  await prepareData(dataDir)
+  const [original] = (await backups.list()).backups
+  for (let i = 0; i < 3; i++) await backups.restore(original!.name)
+  const reasons = (await backups.list()).backups.map((backup) => backup.reason)
+  expect(reasons.toSorted()).toEqual(['before-restore', 'before-restore', 'before-restore', 'before-update'])
+  expect(await snapshot(dataDir)).toEqual({ ...(await snapshot(sample)), 'format.json': expect.any(String) })
 })
 
 test('a backup is described and repeated names are kept apart', async () => {
@@ -139,6 +165,44 @@ test('a backup that cannot be finished leaves nothing behind', async () => {
   held.isHeld = (from) => from.endsWith('.tmp')
   await expect(backups.create('manual')).rejects.toThrow('held by another program')
   expect(await readdir(backupFolder(dataDir))).toEqual([])
+})
+
+test('a backup waits while another program has a new file open', { timeout: 30_000 }, async () => {
+  held.beforeMove = (from) => openElsewhere(path.join(from, 'data', 'settings.json'))
+  const { name } = await backups.create('manual')
+  expect(await snapshot(inBackup(name, 'data'))).toEqual(await snapshot(dataDir))
+  expect(await readdir(backupFolder(dataDir))).toEqual([name])
+})
+
+test('a restore waits at every step while another program has a file open', { timeout: 60_000 }, async () => {
+  await prepareData(dataDir)
+  const { name } = await backups.create('manual')
+  const before = await snapshot(dataDir)
+  await writeFile(path.join(dataDir, 'extra.json'), '{}')
+  const moved: string[] = []
+  held.beforeMove = async (from) => {
+    const isBackup = from.endsWith('.tmp')
+    moved.push(isBackup ? 'backup' : path.basename(from))
+    await openElsewhere(path.join(from, isBackup ? 'data' : '', 'settings.json'))
+  }
+  await backups.restore(name)
+  expect(moved).toEqual(['backup', 'my data', 'my data.restoring'])
+  expect(await snapshot(dataDir)).toEqual(before)
+})
+
+test.each(['by the restore', 'at the next start'])('moving the work back (%s) waits while another program has a file open', { timeout: 30_000 }, async (when) => {
+  await prepareData(dataDir)
+  const { name } = await backups.create('manual')
+  const before = await snapshot(dataDir)
+  const isReplaced = (from: string) => from.endsWith('.replaced')
+  const atNextStart = when === 'at the next start'
+  held.isHeld = (from) => from.endsWith('.restoring') || (atNextStart && isReplaced(from))
+  held.beforeMove = async (from) => { if (isReplaced(from)) await openElsewhere(path.join(from, 'settings.json')) }
+  await expect(backups.restore(name)).rejects.toThrow()
+  held.isHeld = () => false
+  if (atNextStart) await prepareData(dataDir)
+  expect(await snapshot(dataDir)).toEqual(before)
+  expect(await siblings()).toEqual(['my data', 'my data-backups'])
 })
 
 test.each<[string, (name: string) => Promise<unknown>]>([
@@ -219,7 +283,7 @@ test('when the work cannot even be moved back, the next start does it', async ()
 test('when the restored work cannot be prepared, it is already in place', async () => {
   const { name } = await backups.create('manual')
   await writeFile(path.join(dataDir, 'extra.json'), '{}')
-  held.isHeld = (from) => from.endsWith('before-update.tmp')
+  held.isHeld = (file) => path.basename(file) === 'format.json'
   const error = await backups.restore(name).catch((e) => e)
   expect(error).toBeInstanceOf(RestoreInterruptedError)
   expect(error.cause).toMatchObject({ code: 'EPERM' })

@@ -27,7 +27,8 @@ function launch(cwd) {
   return result
 }
 async function waitForUrl(result) {
-  for (let i = 0; i < 100; i++) {
+  // A program that holds a new file open can delay the first start by 20 seconds.
+  for (let i = 0; i < 300; i++) {
     const url = result.output.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0]
     if (url) return url
     await new Promise((resolve) => setTimeout(resolve, 100))
@@ -39,9 +40,10 @@ const limit = (promise, what) => Promise.race([
   new Promise((_, reject) => setTimeout(() => reject(new Error(`Timed out: ${what}`)), 10_000).unref()),
 ])
 
-/** Starts ColorLab from a folder, checks that it serves the app, and returns how to talk to it. */
+/** Starts ColorLab from a folder, checks that it serves the app, and returns how to talk to it and what its window says. */
 async function open(cwd) {
-  const url = await waitForUrl(launch(cwd))
+  const result = launch(cwd)
+  const url = await waitForUrl(result)
   assert.equal((await (await fetch(`${url}/api/health`)).json()).app, 'ColorLab')
   const page = await (await fetch(url)).text()
   const script = page.match(/src="(\/assets\/[^"]+\.js)"/)[1]
@@ -55,7 +57,7 @@ async function open(cwd) {
   const put = (route, body) => fetch(url + route, {
     method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
   })
-  return { url, get, put }
+  return { url, get, put, window: result.output }
 }
 
 /** A language change and a document with an Arabic name reach the files in `data`. */
@@ -91,6 +93,7 @@ try {
   await cp(folder, freshFolder, { recursive: true })
   const fresh = await open(freshFolder)
   assert.deepEqual(JSON.parse(await readFile(path.join(freshData, 'format.json'), 'utf8')), { version: 2 })
+  assert.doesNotMatch(fresh.window, /Backing up/)
   await checkSaving(fresh, freshData, 0, 'en')
   assert.deepEqual((await readdir(freshFolder)).sort(), ['READ ME FIRST.txt', starter, 'app', 'data'].sort())
 
@@ -99,6 +102,7 @@ try {
   await cp(sample, data, { recursive: true })
   const updated = await open(folder)
   const { url, get, put } = updated
+  assert.match(updated.window, /Backing up your work before the first use of this version\. Keep this window open\./)
 
   const recipes = await get('/api/recipes')
   assert.deepEqual(recipes.damagedFiles, [])
@@ -125,6 +129,7 @@ try {
   assert.equal(await limit(second.exited, 'second start'), 0, 'a second start should finish without an error')
   assert.equal((await fetch(`${url}/api/health`)).status, 200)
   assert.equal((await get('/api/backups')).backups.length, 1, 'a second start should not back up again')
+  assert.doesNotMatch(second.output, /Backing up/)
 
   // The packaged helper is bundled differently from the tested source, so it backs up and restores here too.
   const made = await fetch(`${url}/api/backups`, { method: 'POST' })

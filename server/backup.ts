@@ -9,7 +9,7 @@ import { backupReasons, type Backup, type BackupReason } from '../shared/backups
 import {
   DATA_FORMAT, finishInterruptedRestore, NewerDataError, prepareData, readFormat, replacedFolder, restoringFolder,
 } from './data-folder.ts'
-import { errorCode, readJson, removeFolder, renameWithRetry, writeJsonAtomic } from './files.ts'
+import { errorCode, moveFolder, readJson, removeFolder, writeJsonAtomic } from './files.ts'
 import { NotFoundError } from './records.ts'
 
 const contentsSchema = z.array(z.object({ path: z.string(), size: z.number().int().nonnegative(), sha256: z.string() }))
@@ -152,7 +152,7 @@ export class BackupStore {
       const contents = await copyChecked(this.#dataDir, files, path.join(unfinished, 'data'))
       const manifest: Manifest = { createdAt: now.toISOString(), reason, formatVersion, contents }
       await writeJsonAtomic(path.join(unfinished, 'backup.json'), manifest)
-      await renameWithRetry(unfinished, target)
+      await moveFolder(unfinished, target)
       return describe(name, manifest)
     } catch (error) {
       await removeFolder(unfinished).catch(() => {})
@@ -187,8 +187,11 @@ export class BackupStore {
 
   /** Whether the data folder is exactly what one of the backups holds. */
   async holdsCurrentData(): Promise<boolean> {
+    const { found } = await this.#readAll()
+    // Reading all the work can take long, and on a first start after an update there is nothing to compare it with.
+    if (!found.length) return false
     const current = await readContents(this.#dataDir, await listFiles(this.#dataDir))
-    return (await this.#readAll()).found.some(({ manifest }) => isSame(current, manifest.contents))
+    return found.some(({ manifest }) => isSame(current, manifest.contents))
   }
 
   /** Replaces all current work with a backup. The order of the steps decides what survives a power cut. */
@@ -215,15 +218,15 @@ export class BackupStore {
     await removeFolder(replaced)
     try {
       if (!isSame(await copyChecked(source, files, restoring), manifest.contents)) throw new DamagedBackupError(name)
-      await renameWithRetry(this.#dataDir, replaced)
+      await moveFolder(this.#dataDir, replaced)
     } catch (error) {
       await removeFolder(restoring).catch(() => {})
       throw error
     }
     try {
-      await renameWithRetry(restoring, this.#dataDir)
+      await moveFolder(restoring, this.#dataDir)
     } catch (error) {
-      await renameWithRetry(replaced, this.#dataDir).catch((cause) => {
+      await moveFolder(replaced, this.#dataDir).catch((cause) => {
         throw new RestoreInterruptedError('The restore was interrupted. Close ColorLab and start it again to get your work back.', { cause })
       })
       await removeFolder(restoring).catch(() => {})

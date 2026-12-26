@@ -34,6 +34,38 @@ test('work from version 0.1.0 is backed up once, then marked', async () => {
   expect(await snapshot(dataDir)).toEqual(marked())
 })
 
+test('a backup before an update is announced once, and only when one is made', async () => {
+  let announced = 0
+  const prepare = () => prepareData(dataDir, () => { announced++ })
+  await prepare()
+  await prepare()
+  expect(announced).toBe(0)
+  await rm(dataDir, { recursive: true })
+  await useSample()
+  await prepare()
+  expect(announced).toBe(1)
+  await prepare()
+  expect(announced).toBe(1)
+})
+
+test('work that a backup already holds is marked without another backup', async () => {
+  await useSample()
+  await new BackupStore(dataDir).create('manual')
+  let announced = 0
+  await prepareData(dataDir, () => { announced++ })
+  expect((await new BackupStore(dataDir).list()).backups).toMatchObject([{ reason: 'manual' }])
+  expect(await snapshot(dataDir)).toEqual(marked())
+  expect(announced).toBe(0)
+})
+
+test('work that differs from every backup is still backed up', async () => {
+  await useSample()
+  await new BackupStore(dataDir).create('manual')
+  await writeFile(path.join(dataDir, 'extra.json'), '{}')
+  await prepareData(dataDir)
+  expect((await new BackupStore(dataDir).list()).backups.map((backup) => backup.reason).toSorted()).toEqual(['before-update', 'manual'])
+})
+
 test('work that cannot be backed up is not marked', async () => {
   await useSample()
   await writeFile(backupFolder(dataDir), 'a file where the backups belong')

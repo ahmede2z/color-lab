@@ -35,7 +35,7 @@ A folder appears when something is first saved in it. A file ending in `.tmp` wi
 
 `{ "version": 2 }`. Data without this file is version 1, made by ColorLab 0.1.0. The records are the same in both versions.
 
-When ColorLab starts with older data, it makes a backup and then writes this file. It does not open data from a newer version. ColorLab 0.1.0 does not check the version, so do not use it with newer data.
+When ColorLab starts with older data, it makes a backup and then writes this file. It makes no backup if one already holds exactly the same data. If this file is damaged, ColorLab does not start and does not change it; a backup may hold a good copy. It does not open data from a newer version. ColorLab 0.1.0 does not check the version, so do not use it with newer data.
 
 `formatVersion` inside `settings.json` belongs to that file only. It is not the version of the data.
 
@@ -73,7 +73,7 @@ Deleting moves the record to `deleted/`, with its versions or files. ColorLab ne
 
 ## Backups
 
-A backup is a complete copy of `data/`, including deleted items and uploaded files. Only files left by interrupted saves are not copied. ColorLab never deletes a backup.
+A backup is a complete copy of `data/`, including deleted items and uploaded files. Only files left by interrupted saves are not copied. ColorLab never deletes a backup, but the user may delete old ones.
 
 The name holds the local date and time and the reason:
 

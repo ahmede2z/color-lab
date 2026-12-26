@@ -10,6 +10,7 @@ async function main() {
     dataDir: path.join(programDir, '..', 'data'),
     webDir: path.join(programDir, 'web'),
     ports,
+    onBackup: () => console.log('\n  Backing up your work before the first use of this version. Keep this window open.'),
   })
   if (process.env.COLORLAB_NO_BROWSER !== '1') {
     spawn('rundll32.exe', ['url.dll,FileProtocolHandler', `${url}/?launch=1`], {

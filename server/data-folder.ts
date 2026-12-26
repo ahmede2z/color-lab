@@ -2,7 +2,7 @@ import { mkdir, readdir, rmdir } from 'node:fs/promises'
 import path from 'node:path'
 import { z } from 'zod'
 import { BackupStore } from './backup.ts'
-import { errorCode, readJson, removeFolder, renameWithRetry, writeJsonAtomic } from './files.ts'
+import { errorCode, moveFolder, readJson, removeFolder, writeJsonAtomic } from './files.ts'
 
 /** The version of the data folder that this ColorLab writes. Version 1 had no format.json. */
 export const DATA_FORMAT = 2
@@ -14,7 +14,10 @@ const formatFile = (dataDir: string) => path.join(dataDir, 'format.json')
 export const restoringFolder = (dataDir: string) => `${path.resolve(dataDir)}.restoring`
 export const replacedFolder = (dataDir: string) => `${path.resolve(dataDir)}.replaced`
 
-export class NewerDataError extends Error {
+/** Its text already says what happened and what to do. */
+export class ExplainedError extends Error {}
+
+export class NewerDataError extends ExplainedError {
   constructor() {
     super('This work was saved by a newer version of ColorLab. Use that version to open it. Nothing was changed.')
   }
@@ -24,7 +27,7 @@ export async function readFormat(dataDir: string): Promise<number> {
   return (await readJson(formatFile(dataDir), formatSchema))?.version ?? 1
 }
 
-async function folderState(folder: string): Promise<'missing' | 'empty' | 'used'> {
+export async function folderState(folder: string): Promise<'missing' | 'empty' | 'used'> {
   try {
     return (await readdir(folder)).length ? 'used' : 'empty'
   } catch (error) {
@@ -54,16 +57,16 @@ export async function finishInterruptedRestore(dataDir: string): Promise<void> {
   if (state === 'used') {
     if (await readFormat(data) > DATA_FORMAT) throw new NewerDataError()
     if (hasReplaced && !await isComplete(data)) {
-      throw new Error(`A restore was interrupted, and ColorLab cannot tell which folder holds your work. Nothing was deleted.
+      throw new ExplainedError(`A restore was interrupted, and ColorLab cannot tell which folder holds your work. Nothing was deleted.
   The work from before the restore is in: ${replaced}
   To use it, rename "${path.basename(data)}" to another name, then start ColorLab again.`)
     }
   } else if (hasReplaced) {
     // Power was lost between the two moves, so the work from before the restore goes back.
     if (state === 'empty') await rmdir(data)
-    await renameWithRetry(replaced, data)
+    await moveFolder(replaced, data)
   } else {
-    throw new Error(`The data folder is missing, and only an unfinished copy of a backup was found. Nothing was deleted.
+    throw new ExplainedError(`The data folder is missing, and only an unfinished copy of a backup was found. Nothing was deleted.
   The unfinished copy is in: ${restoring}
   To start without it, rename that folder, then start ColorLab again. Your backups are not affected.`)
   }
@@ -72,14 +75,22 @@ export async function finishInterruptedRestore(dataDir: string): Promise<void> {
   await removeFolder(replaced).catch(() => {})
 }
 
-/** Makes the data folder ready for this version. Older work is backed up before it is marked. */
-export async function prepareData(dataDir: string): Promise<void> {
+/**
+ * Makes the data folder ready for this version. Older work is backed up before it is marked, unless a backup
+ * already holds exactly the same. `onBackup` is called just before a backup is made.
+ */
+export async function prepareData(dataDir: string, onBackup?: () => void): Promise<void> {
   await finishInterruptedRestore(dataDir)
   if (await folderState(dataDir) === 'used') {
     const version = await readFormat(dataDir)
     if (version > DATA_FORMAT) throw new NewerDataError()
     if (version === DATA_FORMAT) return
-    await new BackupStore(dataDir).create('before-update')
+    const backups = new BackupStore(dataDir)
+    // When this cannot be told, one backup too many is the safe answer.
+    if (!await backups.holdsCurrentData().catch(() => false)) {
+      onBackup?.()
+      await backups.create('before-update')
+    }
   } else {
     await mkdir(dataDir, { recursive: true })
   }
