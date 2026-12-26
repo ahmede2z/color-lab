@@ -1,6 +1,6 @@
 // Tests the finished folder the way the user gets it: from the zip, in an awkward path, with no Node.js installed.
 import assert from 'node:assert/strict'
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { cp, mkdir, mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -39,21 +39,9 @@ const limit = (promise, what) => Promise.race([
   new Promise((_, reject) => setTimeout(() => reject(new Error(`Timed out: ${what}`)), 10_000).unref()),
 ])
 
-try {
-  await mkdir(home)
-  execFileSync(path.join(system, 'tar.exe'), ['-xf', path.resolve('release/ColorLab.zip')], { cwd: home })
-  assert.deepEqual((await readdir(folder)).sort(), ['READ ME FIRST.txt', starter, 'app'].sort())
-
-  const notices = await readFile(path.join(folder, 'app', 'THIRD-PARTY-LICENSES.txt'), 'utf8')
-  for (const name of ['react', 'react-router', 'lucide-react', '@fontsource/ibm-plex-sans', '@fontsource/ibm-plex-sans-arabic', 'fastify', 'glob', 'minimatch', 'zod']) {
-    assert.ok(notices.includes(`\n${name} `), `the license notice for ${name} is missing`)
-  }
-
-  // The user's real update: work saved by version 0.1.0 is already there when this version first starts.
-  const original = await snapshot(sample)
-  await cp(sample, data, { recursive: true })
-  const first = launch(folder)
-  const url = await waitForUrl(first)
+/** Starts ColorLab from a folder, checks that it serves the app, and returns how to talk to it. */
+async function open(cwd) {
+  const url = await waitForUrl(launch(cwd))
   assert.equal((await (await fetch(`${url}/api/health`)).json()).app, 'ColorLab')
   const page = await (await fetch(url)).text()
   const script = page.match(/src="(\/assets\/[^"]+\.js)"/)[1]
@@ -67,6 +55,50 @@ try {
   const put = (route, body) => fetch(url + route, {
     method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
   })
+  return { url, get, put }
+}
+
+/** A language change and a document with an Arabic name reach the files in `data`. */
+async function checkSaving({ url, put }, data, revision, language) {
+  const saved = await put('/api/settings', { revision, language })
+  assert.equal(saved.status, 200)
+  assert.match(await readFile(path.join(data, 'settings.json'), 'utf8'), new RegExp(`"language": "${language}"`))
+
+  const uploaded = await fetch(`${url}/api/documents`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/octet-stream', 'x-file-name': encodeURIComponent('نشرة فنية.pdf') },
+    body: 'sheet',
+  })
+  assert.equal(uploaded.status, 201)
+  const { id } = await uploaded.json()
+  assert.equal(await (await fetch(`${url}/api/documents/${id}/files/1`)).text(), 'sheet')
+  assert.equal(await readFile(path.join(data, 'documents', id, 'files', '0001-نشرة فنية.pdf'), 'utf8'), 'sheet')
+}
+
+try {
+  await mkdir(home)
+  execFileSync(path.join(system, 'tar.exe'), ['-xf', path.resolve('release/ColorLab.zip')], { cwd: home })
+  assert.deepEqual((await readdir(folder)).sort(), ['READ ME FIRST.txt', starter, 'app'].sort())
+
+  const notices = await readFile(path.join(folder, 'app', 'THIRD-PARTY-LICENSES.txt'), 'utf8')
+  for (const name of ['react', 'react-router', 'lucide-react', '@fontsource/ibm-plex-sans', '@fontsource/ibm-plex-sans-arabic', 'fastify', 'glob', 'minimatch', 'zod']) {
+    assert.ok(notices.includes(`\n${name} `), `the license notice for ${name} is missing`)
+  }
+
+  // A new user: a folder with no data yet.
+  const freshFolder = path.join(home, 'New ColorLab')
+  const freshData = path.join(freshFolder, 'data')
+  await cp(folder, freshFolder, { recursive: true })
+  const fresh = await open(freshFolder)
+  assert.deepEqual(JSON.parse(await readFile(path.join(freshData, 'format.json'), 'utf8')), { version: 2 })
+  await checkSaving(fresh, freshData, 0, 'en')
+  assert.deepEqual((await readdir(freshFolder)).sort(), ['READ ME FIRST.txt', starter, 'app', 'data'].sort())
+
+  // The user's real update: work saved by version 0.1.0 is already there when this version first starts.
+  const original = await snapshot(sample)
+  await cp(sample, data, { recursive: true })
+  const updated = await open(folder)
+  const { url, get, put } = updated
 
   const recipes = await get('/api/recipes')
   assert.deepEqual(recipes.damagedFiles, [])
@@ -87,19 +119,7 @@ try {
   assert.ok(marked, 'format.json was not written')
   assert.deepEqual(work, original)
 
-  const saved = await put('/api/settings', { revision: 1, language: 'ar' })
-  assert.equal(saved.status, 200)
-  assert.match(await readFile(path.join(data, 'settings.json'), 'utf8'), /"language": "ar"/)
-
-  const uploaded = await fetch(`${url}/api/documents`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/octet-stream', 'x-file-name': encodeURIComponent('نشرة فنية.pdf') },
-    body: 'sheet',
-  })
-  assert.equal(uploaded.status, 201)
-  const { id } = await uploaded.json()
-  assert.equal(await (await fetch(`${url}/api/documents/${id}/files/1`)).text(), 'sheet')
-  assert.equal(await readFile(path.join(data, 'documents', id, 'files', '0001-نشرة فنية.pdf'), 'utf8'), 'sheet')
+  await checkSaving(updated, data, 1, 'ar')
 
   const second = launch(folder)
   assert.equal(await limit(second.exited, 'second start'), 0, 'a second start should finish without an error')
@@ -128,10 +148,9 @@ try {
   assert.match(alone.output, /Extract All/)
   console.log('Package check passed.')
 } finally {
+  // spawnSync does not throw, so a helper that has just ended cannot leave another one running.
   for (const { child } of running) {
-    if (child.exitCode === null) {
-      execFileSync(path.join(system, 'taskkill.exe'), ['/pid', String(child.pid), '/t', '/f'], { stdio: 'ignore' })
-    }
+    if (child.exitCode === null) spawnSync(path.join(system, 'taskkill.exe'), ['/pid', String(child.pid), '/t', '/f'])
   }
   await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
 }
