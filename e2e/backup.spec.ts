@@ -146,7 +146,7 @@ for (const [status, error, text] of [
   [503, 'busy', 'ColorLab is still busy with another file or save, so nothing was changed. Close any open documents, then try again.'],
   [409, 'backup-newer', 'This backup needs a newer version of ColorLab.'],
   [500, 'restart-needed', 'The restore did not finish. Close ColorLab and start it again before you continue. Your work is still on this computer.'],
-  [500, 'failed', 'The backup was not restored. Check that there is free space, then try again.'],
+  [500, 'failed', 'The backup was not restored. Check that there is free space and that no file from the data folder is open in another program, then try again.'],
 ] as const) {
   test(`a restore that ends with ${error} says what to do`, async ({ page, context, url, api }) => {
     await api.english()
@@ -169,7 +169,7 @@ test('a backup that was not made says why', async ({ page, url, api }) => {
   await expect(page.getByText('No backups yet.')).toBeVisible()
   const make = page.getByRole('button', { name: 'Make a backup now' })
   for (const [status, error, text] of [
-    [500, 'failed', 'The backup was not made. Check that there is free space, then try again.'],
+    [500, 'failed', 'The backup was not made. Check that there is free space and that no file from the data folder is open in another program, then try again.'],
     [503, 'busy', 'ColorLab is still busy with another file or save, so nothing was changed.'],
   ] as const) {
     await page.route('**/api/backups', (route) =>
