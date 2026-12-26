@@ -2,29 +2,44 @@ import { ExternalLink, Plus, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import type { Calculation } from '../../../shared/calculate.ts'
-import { emptyRecipe, roles, type MaterialData, type RecipeData, type RecipeKind, type Role, type Stored } from '../../../shared/records.ts'
-import { getRecord, listRecords } from '../api.ts'
+import { findLinked, recordTitle, type Link as RecordLink } from '../../../shared/links.ts'
+import { emptyRecipe, roles, type FabricData, type MaterialData, type ReferenceData, type RecipeData, type RecipeKind, type Role, type Stored } from '../../../shared/records.ts'
+import { ApiError, createRecord, getRecord, listRecords, listVersions } from '../api.ts'
+import { formatShare, formatWeight } from '../format.ts'
 import { useI18n } from '../i18n.tsx'
-import { pasteChoices, roleFor, roleNames } from '../labels.ts'
-import { changeUnit, duplicateOf, evaluate, fromDraft, newLine, scaleToBatch, switchBlock, switchEntry, toDraft, type Draft, type DraftLine, type Unit } from '../recipe/draft.ts'
+import { formatDate, pasteChoices, roleFor, roleNames } from '../labels.ts'
+import { adjustmentOf, changeUnit, duplicateOf, evaluate, fromDraft, newLine, scaleToBatch, switchBlock, switchEntry, toDraft, type Draft, type DraftLine, type Unit } from '../recipe/draft.ts'
+import { Swatch } from '../ui/color.tsx'
 import { Dialog } from '../ui/Dialog.tsx'
 import { ChoiceField, Field, SuggestInput, TextField } from '../ui/fields.tsx'
-import { LoadStatus } from '../ui/Status.tsx'
+import { LinkField } from '../ui/LinkField.tsx'
+import { DamagedFiles, LoadStatus } from '../ui/Status.tsx'
 import { RecordHeader, useRecordForm } from '../ui/useRecordForm.tsx'
 import { useLoad } from '../useLoad.ts'
+import { compareAddress, newRecipeAddress } from './Version.tsx'
 
 type MaterialChoice = { label: string; record: Stored<MaterialData>; supplier: string }
 
+/** Finds the saved version that a new recipe starts from. */
+async function loadOriginal(id: string, version: string | null): Promise<Stored<RecipeData>> {
+  if (!version) return getRecord('recipes', id)
+  const found = (await listVersions(id)).records.find((recipe) => recipe.revision === Number(version))
+  if (!found) throw new ApiError('not-found')
+  return found
+}
+
 export function RecipePage({ id, kind = 'color' }: { id: string | null; kind?: RecipeKind }) {
   const [params] = useSearchParams()
-  const from = id ? null : params.get('from')
+  const adjusting = params.has('adjust')
+  const from = id ? null : params.get('adjust') ?? params.get('from')
   const load = useLoad(() => Promise.all([
     id ? getRecord('recipes', id) : null,
-    from ? getRecord('recipes', from) : null,
+    from ? loadOriginal(from, params.get('version')) : null,
     listRecords('recipes'), listRecords('materials'), listRecords('suppliers'),
-  ]), from ?? '')
+    listRecords('references'), listRecords('fabrics'),
+  ]), params.toString())
   if (!load.data) return <LoadStatus load={load} />
-  const [record, original, recipes, materials, suppliers] = load.data
+  const [record, original, recipes, materials, suppliers, references, fabrics] = load.data
 
   const nameCount = Map.groupBy(materials.records, (material) => material.name)
   const choices = materials.records.map((material): MaterialChoice => ({
@@ -33,29 +48,55 @@ export function RecipePage({ id, kind = 'color' }: { id: string | null; kind?: R
     // Two materials may share a name, so the code tells them apart.
     label: nameCount.get(material.name)!.length > 1 && material.code ? `${material.name} (${material.code})` : material.name,
   }))
-  return <RecipeForm key={from} kind={kind} record={record} original={original} recipes={recipes.records} choices={choices} />
+  const startLink = (name: string, records: Stored<ReferenceData | FabricData>[]): RecordLink => {
+    const chosen = records.find((saved) => saved.id === params.get(name))
+    return chosen ? { id: chosen.id, name: recordTitle(chosen) } : { id: null, name: '' }
+  }
+  return (
+    <RecipeForm
+      key={params.toString()} kind={kind} record={record} original={original} adjusting={adjusting}
+      start={{ target: startLink('target', references.records), fabric: startLink('fabric', fabrics.records) }}
+      recipes={recipes.records} choices={choices} references={references.records} fabrics={fabrics.records}
+    />
+  )
 }
 
 type Props = {
   kind: RecipeKind
   record: Stored<RecipeData> | null
   original: Stored<RecipeData> | null
+  /** True when `original` is being adapted to another fabric rather than copied. */
+  adjusting: boolean
+  /** The color and fabric a new recipe opens with. */
+  start: Pick<RecipeData, 'target' | 'fabric'>
   recipes: Stored<RecipeData>[]
   choices: MaterialChoice[]
+  references: Stored<ReferenceData>[]
+  fabrics: Stored<FabricData>[]
 }
 
-function RecipeForm({ kind, record, original, recipes, choices }: Props) {
+function RecipeForm({ kind, record, original, adjusting, start, recipes, choices, ...props }: Props) {
   const { t } = useI18n()
   const navigate = useNavigate()
+  const [references, setReferences] = useState(props.references)
+  const [fabrics, setFabrics] = useState(props.fabrics)
   const [tried, setTried] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [initial] = useState((): Draft => {
     if (record) return toDraft(record)
+    if (original && adjusting) return adjustmentOf(original, t('adjustedName', { name: original.name }))
     if (original) return duplicateOf(original, t('copyName', { name: original.name }))
-    return { ...toDraft(emptyRecipe(kind)), ingredients: [newLine(kind === 'paste' ? 'base' : 'colorant')] }
+    return { ...toDraft({ ...emptyRecipe(kind), ...start }), ingredients: [newLine(kind === 'paste' ? 'base' : 'colorant')] }
   })
   const form = useRecordForm({
-    collection: 'recipes', address: '/recipes', record, initial, toData: fromDraft, startsUnsaved: original !== null,
+    collection: 'recipes', address: '/recipes', record, initial, startsUnsaved: original !== null,
+    // Text that matches a saved color or fabric is linked to it. The text itself never changes.
+    toData: (typed): RecipeData => {
+      const data = fromDraft(typed)
+      const connect = (link: RecordLink, records: Stored<ReferenceData | FabricData>[]) =>
+        ({ id: link.id ?? findLinked(link, records)?.id ?? null, name: link.name })
+      return { ...data, target: connect(data.target, references), fabric: connect(data.fabric, fabrics) }
+    },
   })
   const { draft, change, setDraft } = form
   const { badBatch, badLines, calculation, errors, warnings } = evaluate(draft)
@@ -69,7 +110,19 @@ function RecipeForm({ kind, record, original, recipes, choices }: Props) {
   }
 
   const usedNames = (read: (recipe: RecipeData) => string) => recipes.map(read)
-  const link = (name: string) => ({ id: null, name })
+  const address = newRecipeAddress(draft.kind)
+
+  async function addReference(code: string) {
+    const system = /pantone/i.test(code) ? 'pantone' : 'own'
+    const created = await createRecord('references', { code, system, name: '', color: null, notes: '' })
+    setReferences((list) => [...list, created])
+    return created
+  }
+  async function addFabric(name: string) {
+    const created = await createRecord('fabrics', { name, composition: '', unprintedColor: '', characteristics: '', supplierId: null, reference: '', notes: '' })
+    setFabrics((list) => [...list, created])
+    return created
+  }
   const pasteRecipes = recipes.filter((recipe) => recipe.kind === 'paste')
   const pasteStillExists = pasteRecipes.some((recipe) => recipe.id === draft.linkedPaste.id)
 
@@ -80,29 +133,33 @@ function RecipeForm({ kind, record, original, recipes, choices }: Props) {
         errors={tried ? errors.map((error) => error.key) : []}
       >
         {form.saved && (
-          <button className="button" onClick={() => navigate(`/${isPaste ? 'paste' : 'formulation'}/new?from=${form.saved!.id}`)}>
-            {t('duplicate')}
-          </button>
+          <>
+            <button className="button" onClick={() => navigate(`${address}?adjust=${form.saved!.id}`)}>{t('adjustFabric')}</button>
+            <button className="button" onClick={() => navigate(`${address}?from=${form.saved!.id}`)}>{t('duplicate')}</button>
+          </>
         )}
       </RecordHeader>
       {form.saved && <p className="lead">{t(isPaste ? 'kindPaste' : 'kindColor')} · {t('version', { revision: form.saved.revision })}</p>}
       {draft.origin && (
         <p className="lead">
-          {t('copiedFrom')}{' '}
-          <Link to={`/recipes/${draft.origin.id}`}><bdi>{t('originVersion', draft.origin)}</bdi></Link>
+          {t(draft.adjustment ? 'adjustedFrom' : 'copiedFrom')}{' '}
+          <Link to={`/recipes/${draft.origin.id}/versions/${draft.origin.revision}`}>{t('originVersion', draft.origin)}</Link>
         </p>
       )}
 
       <div className="fields">
         <TextField label={t('name')} value={draft.name} onChange={(name) => change({ name })} />
         <TextField label={t('reference')} value={draft.reference} onChange={(reference) => change({ reference })} />
-        <TextField
-          label={t('target')} value={draft.target.name} onChange={(name) => change({ target: link(name) })}
-          suggestions={usedNames((recipe) => recipe.target.name)} hint={t('targetHint')}
+        <LinkField
+          label={t('target')} value={draft.target} onChange={(target) => change({ target })}
+          records={references} address="/references" suggestions={usedNames((recipe) => recipe.target.name)}
+          hint={t('targetHint')} addLabel={t('addToReferences')} onAdd={addReference}
+          show={({ color }) => color && <><Swatch color={color} />{t('approximate')}</>}
         />
-        <TextField
-          label={t('fabric')} value={draft.fabric.name} onChange={(name) => change({ fabric: link(name) })}
-          suggestions={usedNames((recipe) => recipe.fabric.name)}
+        <LinkField
+          label={t('fabric')} value={draft.fabric} onChange={(fabric) => change({ fabric })}
+          records={fabrics} address="/fabrics" suggestions={usedNames((recipe) => recipe.fabric.name)}
+          addLabel={t('addToFabrics')} onAdd={addFabric}
         />
         <ChoiceField
           label={t('pasteType')} value={draft.pasteType} onChange={(pasteType) => change({ pasteType })}
@@ -131,6 +188,18 @@ function RecipeForm({ kind, record, original, recipes, choices }: Props) {
         <TextField label={t('application')} value={draft.application} onChange={(application) => change({ application })} />
       </div>
 
+      {draft.adjustment && (
+        <section className="adjustment">
+          <h2>{t('adjustment')}</h2>
+          <p>{t('originalFabric')}: <bdi>{draft.adjustment.fromFabric || t('notRecorded')}</bdi></p>
+          <div className="fields">
+            <TextField multiline label={t('whatChanged')} value={draft.adjustment.change} onChange={(text) => change({ adjustment: { ...draft.adjustment!, change: text } })} />
+            <TextField multiline label={t('whyChanged')} value={draft.adjustment.reason} onChange={(reason) => change({ adjustment: { ...draft.adjustment!, reason } })} />
+          </div>
+          <p className="hint">{t('adjustmentHint')}</p>
+        </section>
+      )}
+
       <section>
         <h2>{t('ingredients')}</h2>
         <EntrySettings draft={draft} badBatch={badBatch} onChange={setDraft} />
@@ -144,6 +213,7 @@ function RecipeForm({ kind, record, original, recipes, choices }: Props) {
       </section>
 
       <Results draft={draft} onChange={change} />
+      {form.saved && <Versions recipe={form.saved} recipes={recipes} />}
 
       {confirming && (
         <Dialog
@@ -198,13 +268,6 @@ function EntrySettings({ draft, badBatch, onChange }: { draft: Draft; badBatch: 
     </>
   )
 }
-
-/** Weights to 0.01 g and shares to 0.001%. A true minus sign is not needed: differences are worded. */
-const formatWeight = (grams: number, unit: Unit) =>
-  unit === 'g'
-    ? `${grams.toFixed(2)} g`
-    : `${(grams / 1000).toLocaleString('en-US', { useGrouping: false, minimumFractionDigits: 3, maximumFractionDigits: 5 })} kg`
-const formatShare = (share: number) => `${share.toFixed(3)} %`
 
 function Ingredients({ draft, calculation, badLines, choices, onChange }: {
   draft: Draft
@@ -370,5 +433,40 @@ function Results({ draft, onChange }: { draft: Draft; onChange(part: Partial<Dra
         onClick={() => onChange({ results: [...draft.results, { key: crypto.randomUUID(), date: today(), text: '' }] })}
       ><Plus size={18} aria-hidden="true" />{t('addResult')}</button>
     </section>
+  )
+}
+
+function Versions({ recipe, recipes }: { recipe: Stored<RecipeData>; recipes: Stored<RecipeData>[] }) {
+  const { language, t } = useI18n()
+  const load = useLoad(() => listVersions(recipe.id), String(recipe.revision))
+  const made = recipes.filter((other) => other.origin?.id === recipe.id)
+  return (
+    <>
+      <section>
+        <h2>{t('versions')}</h2>
+        {!load.data ? <LoadStatus load={load} /> : (
+          <>
+            <DamagedFiles files={load.data.damagedFiles} />
+            <ul className="versions">
+              {load.data.records.map((version) => (
+                <li key={version.revision}>
+                  <Link to={`/recipes/${recipe.id}/versions/${version.revision}`}>{t('version', { revision: version.revision })}</Link>
+                  <span>{formatDate(version.updatedAt, language)}</span>
+                  {version.revision === recipe.revision
+                    ? <span className="muted">{t('currentVersion')}</span>
+                    : <Link to={compareAddress(recipe.id, version.revision, recipe.id, recipe.revision)}>{t('compareWithCurrent')}</Link>}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+      {made.length > 0 && (
+        <section>
+          <h2>{t('madeFrom')}</h2>
+          <ul className="links">{made.map((other) => <li key={other.id}><Link to={`/recipes/${other.id}`}><bdi>{other.name}</bdi></Link></li>)}</ul>
+        </section>
+      )}
+    </>
   )
 }

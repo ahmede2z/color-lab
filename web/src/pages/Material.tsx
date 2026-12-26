@@ -2,12 +2,13 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import type { MaterialData, RecipeData, Stored, SupplierData } from '../../../shared/records.ts'
 import { searchKey } from '../../../shared/search.ts'
-import { createRecord, getRecord, listRecords } from '../api.ts'
+import { getRecord, listRecords } from '../api.ts'
 import { useI18n } from '../i18n.tsx'
 import { categoryChoices } from '../labels.ts'
 import { ChoiceField, TextField } from '../ui/fields.tsx'
 import { LoadStatus } from '../ui/Status.tsx'
 import { RecordHeader, useRecordForm } from '../ui/useRecordForm.tsx'
+import { useSupplierField } from '../ui/useSupplierField.ts'
 import { useLoad } from '../useLoad.ts'
 import { MaterialTabs } from './Materials.tsx'
 
@@ -27,12 +28,10 @@ type Props = {
   recipes: Stored<RecipeData>[]
 }
 
-function MaterialForm({ record, materials, recipes, ...props }: Props) {
+function MaterialForm({ record, materials, suppliers, recipes }: Props) {
   const { t } = useI18n()
-  const [suppliers, setSuppliers] = useState(props.suppliers)
   const [tried, setTried] = useState(false)
-  const supplierNamed = (name: string) => suppliers.find((supplier) => searchKey(supplier.name) === searchKey(name))
-  const currentSupplier = suppliers.find((supplier) => supplier.id === record?.supplierId)
+  const supplier = useSupplierField(suppliers, record?.supplierId ?? null)
 
   const form = useRecordForm({
     collection: 'materials',
@@ -41,20 +40,12 @@ function MaterialForm({ record, materials, recipes, ...props }: Props) {
     initial: {
       name: record?.name ?? '',
       category: record?.category ?? '',
-      supplier: currentSupplier?.name ?? '',
+      supplier: supplier.initialName,
       code: record?.code ?? '',
       characteristics: record?.characteristics ?? '',
       notes: record?.notes ?? '',
     },
-    toData: async ({ supplier, ...data }): Promise<MaterialData> => {
-      // A deleted supplier cannot be shown, but its link is kept in case it is restored.
-      if (supplier.trim() === '') return { ...data, supplierId: currentSupplier ? null : record?.supplierId ?? null }
-      const known = currentSupplier?.name === supplier ? currentSupplier : supplierNamed(supplier)
-      if (known) return { ...data, supplierId: known.id }
-      const created = await createRecord('suppliers', { name: supplier, contact: '', notes: '' })
-      setSuppliers((list) => [...list, created])
-      return { ...data, supplierId: created.id }
-    },
+    toData: async ({ supplier: name, ...data }): Promise<MaterialData> => ({ ...data, supplierId: await supplier.toId(name) }),
   })
   const { draft, change } = form
 
@@ -79,9 +70,9 @@ function MaterialForm({ record, materials, recipes, ...props }: Props) {
           choices={categoryChoices(t)} used={materials.map((material) => material.category)}
         />
         <TextField
-          label={t('supplier')} value={draft.supplier} onChange={(supplier) => change({ supplier })}
-          suggestions={suppliers.map((supplier) => supplier.name)}
-          hint={draft.supplier.trim() !== '' && !supplierNamed(draft.supplier) && t('newSupplierHint', { name: draft.supplier.trim() })}
+          label={t('supplier')} value={draft.supplier} onChange={(name) => change({ supplier: name })}
+          suggestions={supplier.suggestions}
+          hint={supplier.hint(draft.supplier)}
         />
         <TextField label={t('productCode')} value={draft.code} onChange={(code) => change({ code })} />
       </div>

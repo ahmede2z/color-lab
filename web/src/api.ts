@@ -34,6 +34,8 @@ export const listRecords = <K extends CollectionName>(name: K) =>
   request<RecordList<RecordData[K]>>(`/api/${name}`)
 export const getRecord = <K extends CollectionName>(name: K, id: string) =>
   request<Stored<RecordData[K]>>(`/api/${name}/${encodeURIComponent(id)}`)
+export const listVersions = (id: string) =>
+  request<RecordList<RecordData['recipes']>>(`/api/recipes/${encodeURIComponent(id)}/versions`)
 export const createRecord = <K extends CollectionName>(name: K, data: RecordData[K]) =>
   send<Stored<RecordData[K]>>('POST', `/api/${name}`, data)
 export const updateRecord = <K extends CollectionName>(name: K, id: string, revision: number, data: RecordData[K]) =>

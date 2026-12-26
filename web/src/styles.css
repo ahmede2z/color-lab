@@ -335,3 +335,37 @@ dialog ul { padding-inline-start: 20px; list-style: disc; }
   .result { flex-wrap: wrap; }
   .result .wide { flex-basis: 70%; }
 }
+
+/* Colors, fabrics and history */
+.muted { color: var(--muted); }
+.linked { display: inline-flex; align-items: center; gap: 8px; }
+.swatch { flex: none; display: inline-block; width: 24px; height: 24px; border: 1px solid rgb(27 32 40 / 0.25); border-radius: 4px; }
+.swatch.large { width: 44px; height: 44px; border-radius: 6px; }
+/* A diagonal line means no color was chosen, so blank is not mistaken for white. */
+.swatch.blank { background: linear-gradient(to top right, transparent 47%, #aab2bd 47% 53%, transparent 53%) var(--panel); }
+.color-field { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.color-field > input { flex: 1 1 110px; width: 110px; }
+.color-picker { position: relative; min-height: 44px; cursor: pointer; }
+.color-picker input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; opacity: 0; cursor: pointer; }
+.color-picker:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+.section-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-block-end: 16px; }
+.adjustment { padding: 20px 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.versions { background: var(--panel); border: 1px solid var(--line); }
+.versions li { display: flex; flex-wrap: wrap; gap: 4px 28px; padding: 10px 14px; }
+.versions li + li { border-block-start: 1px solid var(--line); }
+.version-note { margin-block: 20px 0; }
+.details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px 24px; margin-block: 24px 0; }
+.details dt { font-size: 0.92rem; color: var(--muted); }
+.details dd, .lines { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.numbers td { font-variant-numeric: tabular-nums; }
+.numbers small { display: block; font-size: 0.88rem; color: var(--muted); }
+.compare-sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 20px 32px; margin-block-start: 24px; }
+.compare-side { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.compare-note { margin-block-end: 12px; }
+@media (max-width: 800px) {
+  .list td:empty { display: none; }
+  .adjustment { padding: 16px; }
+}
+/* Amounts read left to right but line up with the side their column starts on. */
+.numbers td bdi { display: inline-block; }
+[dir='rtl'] .numbers td bdi { text-align: right; }

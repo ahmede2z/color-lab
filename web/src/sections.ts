@@ -14,12 +14,12 @@ export type Section = {
 export const sections: Section[] = [
   { path: '/', name: 'home', icon: House, group: 'top' },
   { path: '/formulation', name: 'formulation', icon: Palette, group: 'work', about: 'formulationAbout' },
-  { path: '/references', name: 'references', icon: SwatchBook, group: 'work', about: 'referencesAbout', stage: 3 },
+  { path: '/references', name: 'references', icon: SwatchBook, group: 'work', about: 'referencesAbout' },
   { path: '/paste', name: 'paste', icon: Droplets, group: 'work', about: 'pasteAbout' },
-  { path: '/fabrics', name: 'fabrics', icon: Layers, group: 'work', about: 'fabricsAbout', stage: 3 },
+  { path: '/fabrics', name: 'fabrics', icon: Layers, group: 'work', about: 'fabricsAbout' },
   { path: '/recipes', name: 'recipes', icon: BookOpen, group: 'library', about: 'recipesAbout' },
   { path: '/materials', name: 'materials', icon: Library, group: 'library', about: 'materialsAbout' },
   { path: '/documents', name: 'documents', icon: FileText, group: 'library', about: 'documentsAbout', stage: 4 },
-  { path: '/history', name: 'history', icon: History, group: 'library', about: 'historyAbout', stage: 3 },
+  { path: '/history', name: 'history', icon: History, group: 'library', about: 'historyAbout' },
   { path: '/settings', name: 'settings', icon: Settings, group: 'bottom' },
 ]

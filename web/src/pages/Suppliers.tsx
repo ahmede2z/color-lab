@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import type { MaterialData, Stored, SupplierData } from '../../../shared/records.ts'
+import type { FabricData, MaterialData, Stored, SupplierData } from '../../../shared/records.ts'
 import { matches } from '../../../shared/search.ts'
 import { getRecord, listRecords } from '../api.ts'
 import { useI18n } from '../i18n.tsx'
@@ -52,12 +52,16 @@ export function Suppliers() {
 }
 
 export function SupplierPage({ id }: { id: string | null }) {
-  const load = useLoad(() => Promise.all([id ? getRecord('suppliers', id) : null, listRecords('materials')]))
+  const load = useLoad(() => Promise.all([id ? getRecord('suppliers', id) : null, listRecords('materials'), listRecords('fabrics')]))
   if (!load.data) return <LoadStatus load={load} />
-  return <SupplierForm record={load.data[0]} materials={load.data[1].records} />
+  return <SupplierForm record={load.data[0]} materials={load.data[1].records} fabrics={load.data[2].records} />
 }
 
-function SupplierForm({ record, materials }: { record: Stored<SupplierData> | null; materials: Stored<MaterialData>[] }) {
+function SupplierForm({ record, materials, fabrics }: {
+  record: Stored<SupplierData> | null
+  materials: Stored<MaterialData>[]
+  fabrics: Stored<FabricData>[]
+}) {
   const { t } = useI18n()
   const [tried, setTried] = useState(false)
   const form = useRecordForm({
@@ -70,6 +74,7 @@ function SupplierForm({ record, materials }: { record: Stored<SupplierData> | nu
   const { draft, change } = form
   const nameMissing = draft.name.trim() === ''
   const supplied = record ? materials.filter((material) => material.supplierId === record.id) : []
+  const supplierFabrics = record ? fabrics.filter((fabric) => fabric.supplierId === record.id) : []
   return (
     <>
       <RecordHeader
@@ -86,6 +91,12 @@ function SupplierForm({ record, materials }: { record: Stored<SupplierData> | nu
         <section>
           <h2>{t('supplierMaterials')}</h2>
           <ul className="links">{supplied.map((material) => <li key={material.id}><Link to={`/materials/${material.id}`}><bdi>{material.name}</bdi></Link></li>)}</ul>
+        </section>
+      )}
+      {supplierFabrics.length > 0 && (
+        <section>
+          <h2>{t('supplierFabrics')}</h2>
+          <ul className="links">{supplierFabrics.map((fabric) => <li key={fabric.id}><Link to={`/fabrics/${fabric.id}`}><bdi>{fabric.name}</bdi></Link></li>)}</ul>
         </section>
       )}
     </>

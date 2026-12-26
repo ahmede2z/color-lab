@@ -5,7 +5,7 @@ ColorLab is a bilingual (Arabic and English) color formulation and printing-past
 - [Product requirements](docs/PRD.md)
 - [Design](docs/superpowers/specs/2026-12-26-colorlab-design.md)
 
-Stages 1 and 2 of 5 are built: the starter, both languages, materials, suppliers, color formulations, printing-paste recipes, calculations and the recipe library. Color references, fabrics, version comparison and documents come in later stages.
+Stages 1 to 3 of 5 are built: the starter, both languages, materials, suppliers, recipes and calculations, color references, fabrics and their adjustments, versions, comparison and history. Documents come in stage 4.
 
 ## Develop
 

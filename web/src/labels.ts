@@ -1,4 +1,4 @@
-import { materialCategories, pasteTypes, type RecipeKind, type Role } from '../../shared/records.ts'
+import { materialCategories, pasteTypes, type ColorSystem, type RecipeKind, type Role } from '../../shared/records.ts'
 import type { Language } from '../../shared/settings.ts'
 import type { StringKey } from './strings.ts'
 
@@ -13,6 +13,10 @@ export const roleNames: Record<Role, StringKey> = {
   base: 'categoryBase', colorant: 'categoryColorant', auxiliary: 'categoryAuxiliary', other: 'roleOther',
 }
 export const kindNames: Record<RecipeKind, StringKey> = { color: 'kindColor', paste: 'kindPaste' }
+
+export const systemNames: Record<ColorSystem, StringKey> = {
+  pantone: 'systemPantone', standard: 'systemStandard', own: 'systemOwn',
+}
 
 export const categoryChoices = (t: Translate) => materialCategories.map((value) => ({ value, label: t(categoryNames[value]) }))
 export const pasteChoices = (t: Translate) => pasteTypes.map((value) => ({ value, label: t(pasteNames[value]) }))

@@ -116,7 +116,7 @@ test('workflow E: find, duplicate and change without touching the original', asy
   await page.getByRole('button', { name: 'Duplicate' }).click()
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Orange 021 (copy)')
   await expect(page.getByLabel('Reference number')).toHaveValue('')
-  await expect(page.getByText('Copied from')).toContainText('Orange 021, version 1')
+  await expect(page.getByText('Copied from')).toContainText(/Orange 021\W*, version 1/)
   await row(page, 2).getByLabel('Weight').fill('70')
   await page.getByLabel('Batch').fill('1010')
   await save(page)

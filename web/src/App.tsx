@@ -2,14 +2,19 @@ import { useCallback, useState } from 'react'
 import { createBrowserRouter, Navigate, RouterProvider, useParams } from 'react-router'
 import { I18nProvider, useI18n } from './i18n.tsx'
 import { Layout } from './Layout.tsx'
+import { Compare } from './pages/Compare.tsx'
+import { FabricPage, Fabrics } from './pages/Fabrics.tsx'
+import { History } from './pages/History.tsx'
 import { Home } from './pages/Home.tsx'
 import { MaterialPage } from './pages/Material.tsx'
 import { Materials } from './pages/Materials.tsx'
 import { RecipePage } from './pages/Recipe.tsx'
 import { RecipeLibrary, RecipeSection } from './pages/Recipes.tsx'
+import { ReferencePage, References } from './pages/References.tsx'
 import { Settings } from './pages/Settings.tsx'
 import { SupplierPage, Suppliers } from './pages/Suppliers.tsx'
 import { Upcoming } from './pages/Upcoming.tsx'
+import { VersionPage } from './pages/Version.tsx'
 import { sections } from './sections.ts'
 import { Welcome } from './Welcome.tsx'
 
@@ -36,6 +41,15 @@ const router = createBrowserRouter([
       { path: '/materials/suppliers/new', element: <SupplierPage id={null} /> },
       { path: '/materials/suppliers/:id', element: <PerRecord page={SupplierPage} /> },
       { path: '/materials/:id', element: <PerRecord page={MaterialPage} /> },
+      { path: '/recipes/:id/versions/:revision', element: <VersionPage /> },
+      { path: '/references', element: <References /> },
+      { path: '/references/new', element: <ReferencePage id={null} /> },
+      { path: '/references/:id', element: <PerRecord page={ReferencePage} /> },
+      { path: '/fabrics', element: <Fabrics /> },
+      { path: '/fabrics/new', element: <FabricPage id={null} /> },
+      { path: '/fabrics/:id', element: <PerRecord page={FabricPage} /> },
+      { path: '/history', element: <History /> },
+      { path: '/compare', element: <Compare /> },
       { path: '/settings', element: <Settings /> },
       ...sections.filter((section) => section.stage).map((section) => (
         { path: section.path, element: <Upcoming section={section} /> }

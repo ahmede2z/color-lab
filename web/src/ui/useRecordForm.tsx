@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useBlocker, useLocation, useNavigate } from 'react-router'
+import { recordTitle } from '../../../shared/links.ts'
 import type { CollectionName, RecordData, Stored } from '../../../shared/records.ts'
 import { ApiError, createRecord, deleteRecord, updateRecord } from '../api.ts'
 import { useI18n } from '../i18n.tsx'
@@ -26,7 +27,7 @@ function saveProblem(error: unknown): StringKey {
 }
 
 /** Editing, saving, deleting and protecting unsaved work, shared by every record screen. */
-export function useRecordForm<K extends CollectionName, Draft extends { name: string }>(options: Options<K, Draft>) {
+export function useRecordForm<K extends CollectionName, Draft extends object>(options: Options<K, Draft>) {
   const { collection, address, record, initial, toData, startsUnsaved } = options
   const { t } = useI18n()
   const navigate = useNavigate()
@@ -92,7 +93,7 @@ export function useRecordForm<K extends CollectionName, Draft extends { name: st
     <>
       {askDelete && (
         <Dialog
-          title={t('deleteQuestion', { name: saved?.name ?? '' })} confirm={t('delete')} cancel={t('cancel')} danger
+          title={t('deleteQuestion', { name: saved ? recordTitle(saved) : '' })} confirm={t('delete')} cancel={t('cancel')} danger
           onConfirm={remove} onCancel={() => setAskDelete(false)}
         ><p>{t('deleteDetail')}</p></Dialog>
       )}
@@ -122,7 +123,7 @@ export function RecordHeader({ form, title, onSave, errors = [], children }: {
   return (
     <>
       <div className="record-header">
-        <h1 dir="auto">{form.saved?.name ?? title}</h1>
+        <h1 dir="auto">{form.saved ? recordTitle(form.saved) : title}</h1>
         <span className="save-state" role="status">
           {form.dirty ? t('unsaved') : form.justSaved ? t('saved') : ''}
         </span>
