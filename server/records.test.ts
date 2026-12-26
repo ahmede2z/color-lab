@@ -96,3 +96,39 @@ test('unrelated files in the data folder are ignored', async () => {
   expect((await call('GET', 'recipes')).body).toEqual({ records: [], damagedFiles: [] })
   expect((await call('GET', 'materials')).body).toEqual({ records: [], damagedFiles: [] })
 })
+
+test('versions are listed newest first', async () => {
+  const { body: first } = await call('POST', 'recipes', recipe())
+  const { body: second } = await call('PUT', `recipes/${first.id}`, { revision: 1, data: recipe({ name: 'Changed' }) })
+  expect((await call('GET', `recipes/${first.id}/versions`)).body).toEqual({ records: [second, first], damagedFiles: [] })
+  expect((await call('GET', 'recipes/00000000-0000-4000-8000-000000000000/versions')).status).toBe(404)
+})
+
+test('a damaged version is named and an interrupted one is not listed', async () => {
+  const { body: first } = await call('POST', 'recipes', recipe())
+  const { body: second } = await call('PUT', `recipes/${first.id}`, { revision: 1, data: recipe() })
+  const versions = path.join(dir, 'recipes', first.id, 'versions')
+  await writeFile(path.join(versions, '0001.json'), '{')
+  await writeFile(path.join(versions, '0003.json'), JSON.stringify({ ...second, revision: 3 }))
+  expect((await call('GET', `recipes/${first.id}/versions`)).body)
+    .toEqual({ records: [second], damagedFiles: [`recipes/${first.id}/versions/0001.json`] })
+})
+
+test('a recipe saved before adjustments existed still opens and saves', async () => {
+  const { body } = await call('POST', 'recipes', recipe())
+  const { adjustment, ...old } = body
+  expect(adjustment).toBeNull()
+  await writeFile(path.join(dir, 'recipes', body.id, 'current.json'), JSON.stringify(old))
+  expect((await call('GET', `recipes/${body.id}`)).body).toEqual(body)
+  expect((await call('PUT', `recipes/${body.id}`, { revision: 1, data: old })).status).toBe(200)
+})
+
+test('colors need a code, keep it exactly, and are named by it when deleted', async () => {
+  const color = { code: ' PANTONE 021 C', system: 'pantone', name: '', color: '#fe5000', notes: '' }
+  const { body } = await call('POST', 'references', color)
+  expect(body).toMatchObject(color)
+  expect((await call('POST', 'references', { ...color, code: ' ' })).status).toBe(400)
+  expect((await call('POST', 'references', { ...color, color: 'red' })).status).toBe(400)
+  await call('DELETE', `references/${body.id}`)
+  expect((await call('GET', 'deleted')).body.records).toEqual([{ collection: 'references', id: body.id, name: ' PANTONE 021 C' }])
+})

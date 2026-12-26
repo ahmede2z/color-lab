@@ -6,6 +6,7 @@ import {
   collections, metaSchema,
   type CollectionName, type DeletedRecord, type RecordData, type RecordList, type Stored,
 } from '../shared/records.ts'
+import { recordTitle } from '../shared/links.ts'
 import { DamagedFileError, errorCode, readJson, renameWithRetry, writeJsonAtomic } from './files.ts'
 import { ConflictError } from './settings.ts'
 
@@ -36,9 +37,23 @@ export class RecordStore<K extends CollectionName> {
     return `${folder}/${id}${this.#versioned ? '' : '.json'}`
   }
 
-  #read(folder: string, id: string) {
-    const file = this.#entry(folder, id) + (this.#versioned ? '/current.json' : '')
+  #fileFor(folder: string, id: string) {
+    return this.#entry(folder, id) + (this.#versioned ? '/current.json' : '')
+  }
+
+  #readFile(file: string) {
     return readJson(path.join(this.#dataDir, file), this.#schema, file)
+  }
+
+  /** Reads what it can and names the files it cannot. */
+  async #readFiles(files: string[]): Promise<RecordList<RecordData[K]>> {
+    const damagedFiles: string[] = []
+    const records = await Promise.all(files.map((file) => this.#readFile(file).catch((error) => {
+      if (!(error instanceof DamagedFileError)) throw error
+      damagedFiles.push(error.fileName)
+      return null
+    })))
+    return { records: records.filter((record) => record !== null), damagedFiles }
   }
 
   async #write(record: Stored<RecordData[K]>) {
@@ -55,13 +70,7 @@ export class RecordStore<K extends CollectionName> {
       throw error
     })
     const ids = names.map((name) => (this.#versioned ? name : name.replace(/\.json$/, ''))).filter(isId)
-    const damagedFiles: string[] = []
-    const records = await Promise.all(ids.map((id) => this.#read(folder, id).catch((error) => {
-      if (!(error instanceof DamagedFileError)) throw error
-      damagedFiles.push(error.fileName)
-      return null
-    })))
-    return { records: records.filter((record) => record !== null), damagedFiles }
+    return this.#readFiles(ids.map((id) => this.#fileFor(folder, id)))
   }
 
   /** Runs changes one after another, so each sees the result of the one before. */
@@ -86,9 +95,23 @@ export class RecordStore<K extends CollectionName> {
   }
 
   async get(id: string): Promise<Stored<RecordData[K]>> {
-    const record = isId(id) ? await this.#read(this.name, id) : null
+    const record = isId(id) ? await this.#readFile(this.#fileFor(this.name, id)) : null
     if (!record) throw new NotFoundError()
     return record
+  }
+
+  /** Every saved version, newest first. */
+  async listVersions(id: string): Promise<RecordList<RecordData[K]>> {
+    const current = await this.get(id)
+    const folder = `${this.#entry(this.name, id)}/versions`
+    const names = await readdir(path.join(this.#dataDir, folder)).catch((error) => {
+      if (errorCode(error) === 'ENOENT') return []
+      throw error
+    })
+    // A number above the current one was left by an interrupted save and never became a version.
+    const files = names.filter((name) => /^\d{4,}\.json$/.test(name) && parseInt(name) <= current.revision)
+    const { records, damagedFiles } = await this.#readFiles(files.map((name) => `${folder}/${name}`))
+    return { records: records.toSorted((a, b) => b.revision - a.revision), damagedFiles }
   }
 
   create(data: RecordData[K]) {
@@ -122,6 +145,6 @@ export class RecordStore<K extends CollectionName> {
 
   async listDeleted(): Promise<{ records: DeletedRecord[]; damagedFiles: string[] }> {
     const { records, damagedFiles } = await this.#readAll(`deleted/${this.name}`)
-    return { records: records.map(({ id, name }) => ({ collection: this.name, id, name })), damagedFiles }
+    return { records: records.map((record) => ({ collection: this.name, id: record.id, name: recordTitle(record) })), damagedFiles }
   }
 }

@@ -23,6 +23,7 @@ export function addRecordRoutes(app: FastifyInstance, dataDir: string) {
       const { revision, data } = revisionSchema.parse(request.body)
       return store.update(request.params.id, revision, parse(data))
     })
+    if (name === 'recipes') app.get<Params>(`${url}/:id/versions`, (request) => store.listVersions(request.params.id))
     app.delete<Params>(`${url}/:id`, async (request) => {
       await store.remove(request.params.id)
       return { ok: true }

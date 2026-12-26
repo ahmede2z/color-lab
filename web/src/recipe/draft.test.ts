@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { emptyRecipe, recipeSchema, type RecipeData, type Stored } from '../../../shared/records.ts'
-import { changeUnit, duplicateOf, evaluate, fromDraft, newLine, scaleToBatch, switchBlock, switchEntry, toDraft, type Draft } from './draft.ts'
+import { adjustmentOf, changeUnit, duplicateOf, evaluate, fromDraft, newLine, scaleToBatch, switchBlock, switchEntry, toDraft, type Draft } from './draft.ts'
 
 function draft(quantities: string[], change: Partial<Draft> = {}): Draft {
   return {
@@ -96,4 +96,16 @@ test('a duplicate points to its original and leaves its reference and results be
   expect(copy).toMatchObject({ name: 'Mix (copy)', reference: '', results: [], origin: { id: original.id, revision: 4, name: 'Mix' } })
   expect(recipeSchema.strict().safeParse(fromDraft(copy)).success).toBe(true)
   expect(original.reference).toBe('R-1')
+})
+
+test('adjusting for another fabric keeps the original fabric on record', () => {
+  const original: Stored<RecipeData> = {
+    ...fromDraft(draft(['5'], { fabric: { id: null, name: 'Cotton' } })),
+    id: '6f1c1e0e-7d5c-4d39-9a51-0b8f3c1a2b3c', revision: 2, createdAt: '2026-12-26T10:00:00.000Z', updatedAt: '2026-12-26T10:00:00.000Z',
+  }
+  const adjusted = adjustmentOf(original, 'Mix 2')
+  expect(adjusted).toMatchObject({ fabric: { id: null, name: '' }, origin: { revision: 2 }, adjustment: { fromFabric: 'Cotton', change: '', reason: '' } })
+  expect(keys(evaluate(adjusted).warnings)).toEqual(['adjustmentFabric', 'adjustmentChange'])
+  const saved = { ...original, ...fromDraft(adjusted) }
+  expect(duplicateOf(saved, 'x').adjustment).toBeNull()
 })

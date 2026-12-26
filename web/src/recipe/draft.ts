@@ -101,6 +101,8 @@ export function evaluate(draft: Draft): Evaluation {
       [used.some((line) => line.key !== fillKey && line.quantity.trim() === ''), 'missingQuantity'],
       [entry === 'percent' && used.length > 0 && batch === null, 'missingBatch'],
       [calculation.status === 'mismatch', 'totalMismatch'],
+      [draft.adjustment !== null && draft.fabric.name.trim() === '', 'adjustmentFabric'],
+      [draft.adjustment?.change.trim() === '', 'adjustmentChange'],
     ]),
   }
 }
@@ -166,5 +168,14 @@ export function scaleToBatch(draft: Draft): Draft {
 /** A new, unsaved recipe based on a saved one. The reference number and results belong to the original. */
 export function duplicateOf(original: Stored<RecipeData>, name: string): Draft {
   const { id, revision } = original
-  return { ...toDraft(original), name, reference: '', results: [], origin: { id, revision, name: original.name } }
+  return { ...toDraft(original), name, reference: '', results: [], origin: { id, revision, name: original.name }, adjustment: null }
+}
+
+/** A new, unsaved recipe that adapts a saved one to another fabric. The new fabric is left for the user to choose. */
+export function adjustmentOf(original: Stored<RecipeData>, name: string): Draft {
+  return {
+    ...duplicateOf(original, name),
+    fabric: { id: null, name: '' },
+    adjustment: { fromFabric: original.fabric.name, change: '', reason: '' },
+  }
 }

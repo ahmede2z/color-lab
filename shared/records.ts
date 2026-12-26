@@ -19,6 +19,31 @@ export const materialSchema = z.object({
 })
 export type MaterialData = z.infer<typeof materialSchema>
 
+export const colorSystems = ['pantone', 'standard', 'own'] as const
+export type ColorSystem = (typeof colorSystems)[number]
+
+export const referenceSchema = z.object({
+  /** Exactly as typed. */
+  code: requiredText,
+  system: z.enum(colorSystems),
+  name: z.string(),
+  /** An approximate on-screen color, never a measured one. */
+  color: z.string().regex(/^#[0-9a-f]{6}$/).nullable(),
+  notes: z.string(),
+})
+export type ReferenceData = z.infer<typeof referenceSchema>
+
+export const fabricSchema = z.object({
+  name: requiredText,
+  composition: z.string(),
+  unprintedColor: z.string(),
+  characteristics: z.string(),
+  supplierId: z.uuid().nullable(),
+  reference: z.string(),
+  notes: z.string(),
+})
+export type FabricData = z.infer<typeof fabricSchema>
+
 export const recipeKinds = ['color', 'paste'] as const
 export type RecipeKind = (typeof recipeKinds)[number]
 
@@ -59,6 +84,8 @@ export const recipeSchema = z.object({
   results: z.array(z.object({ key: z.string().min(1), date: z.string(), text: z.string() })),
   /** The exact saved version this recipe was duplicated from. */
   origin: z.object({ id: z.uuid(), revision: z.number().int().positive(), name: z.string() }).nullable(),
+  /** Set when this recipe was made from `origin` to suit another fabric. Older files do not have it. */
+  adjustment: z.object({ fromFabric: z.string(), change: z.string(), reason: z.string() }).nullable().default(null),
 })
 export type RecipeData = z.infer<typeof recipeSchema>
 
@@ -66,6 +93,8 @@ export const collections = {
   recipes: recipeSchema,
   materials: materialSchema,
   suppliers: supplierSchema,
+  references: referenceSchema,
+  fabrics: fabricSchema,
 }
 export type CollectionName = keyof typeof collections
 export type RecordData = { [K in CollectionName]: z.infer<(typeof collections)[K]> }
@@ -103,5 +132,6 @@ export function emptyRecipe(kind: RecipeKind): RecipeData {
     preparationNotes: '',
     results: [],
     origin: null,
+    adjustment: null,
   }
 }
