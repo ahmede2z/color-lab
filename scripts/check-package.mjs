@@ -4,11 +4,15 @@ import { execFileSync, spawn } from 'node:child_process'
 import { cp, mkdir, mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { snapshot } from '../server/snapshot.ts'
 
 const system = path.join(process.env.SystemRoot, 'System32')
 const root = await mkdtemp(path.join(tmpdir(), 'colorlab-check-'))
 const home = path.join(root, 'مجلد عبد الرحمن (1) & work')
 const folder = path.join(home, 'ColorLab')
+const data = path.join(folder, 'data')
+// Made by version 0.1.0. It is only ever copied.
+const sample = path.resolve('server/fixtures/data-v1')
 const starter = 'Start ColorLab.cmd'
 const env = { SystemRoot: process.env.SystemRoot, TEMP: process.env.TEMP, PATH: system, COLORLAB_NO_BROWSER: '1' }
 const running = []
@@ -45,6 +49,9 @@ try {
     assert.ok(notices.includes(`\n${name} `), `the license notice for ${name} is missing`)
   }
 
+  // The user's real update: work saved by version 0.1.0 is already there when this version first starts.
+  const original = await snapshot(sample)
+  await cp(sample, data, { recursive: true })
   const first = launch(folder)
   const url = await waitForUrl(first)
   assert.equal((await (await fetch(`${url}/api/health`)).json()).app, 'ColorLab')
@@ -52,13 +59,37 @@ try {
   const script = page.match(/src="(\/assets\/[^"]+\.js)"/)[1]
   assert.equal((await fetch(url + script)).status, 200)
 
-  const saved = await fetch(`${url}/api/settings`, {
-    method: 'PUT',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ revision: 0, language: 'en' }),
+  const get = async (route) => {
+    const response = await fetch(url + route)
+    assert.equal(response.status, 200, route)
+    return response.json()
+  }
+  const put = (route, body) => fetch(url + route, {
+    method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
   })
+
+  const recipes = await get('/api/recipes')
+  assert.deepEqual(recipes.damagedFiles, [])
+  assert.equal(recipes.records.length, 2)
+  for (const { id, revision } of recipes.records) {
+    const versions = await get(`/api/recipes/${id}/versions`)
+    assert.deepEqual(versions.damagedFiles, [])
+    assert.equal(versions.records.length, revision)
+  }
+  assert.deepEqual((await get('/api/deleted')).records.map((record) => record.name), ['Old blue'])
+
+  // One backup of the work as it was, and nothing in the work changed except that its version is now recorded.
+  const { backups, damaged } = await get('/api/backups')
+  assert.deepEqual(backups.map((backup) => backup.reason), ['before-update'])
+  assert.deepEqual(damaged, [])
+  assert.deepEqual(await snapshot(path.join(`${data}-backups`, backups[0].name, 'data')), original)
+  const { 'format.json': marked, ...work } = await snapshot(data)
+  assert.ok(marked, 'format.json was not written')
+  assert.deepEqual(work, original)
+
+  const saved = await put('/api/settings', { revision: 1, language: 'ar' })
   assert.equal(saved.status, 200)
-  assert.match(await readFile(path.join(folder, 'data', 'settings.json'), 'utf8'), /"language": "en"/)
+  assert.match(await readFile(path.join(data, 'settings.json'), 'utf8'), /"language": "ar"/)
 
   const uploaded = await fetch(`${url}/api/documents`, {
     method: 'POST',
@@ -68,11 +99,26 @@ try {
   assert.equal(uploaded.status, 201)
   const { id } = await uploaded.json()
   assert.equal(await (await fetch(`${url}/api/documents/${id}/files/1`)).text(), 'sheet')
-  assert.equal(await readFile(path.join(folder, 'data', 'documents', id, 'files', '0001-نشرة فنية.pdf'), 'utf8'), 'sheet')
+  assert.equal(await readFile(path.join(data, 'documents', id, 'files', '0001-نشرة فنية.pdf'), 'utf8'), 'sheet')
 
   const second = launch(folder)
   assert.equal(await limit(second.exited, 'second start'), 0, 'a second start should finish without an error')
   assert.equal((await fetch(`${url}/api/health`)).status, 200)
+  assert.equal((await get('/api/backups')).backups.length, 1, 'a second start should not back up again')
+
+  // The packaged helper is bundled differently from the tested source, so it backs up and restores here too.
+  const made = await fetch(`${url}/api/backups`, { method: 'POST' })
+  assert.equal(made.status, 201)
+  const backup = await made.json()
+  const [material] = (await get('/api/materials')).records
+  const changed = await put(`/api/materials/${material.id}`, {
+    revision: material.revision, data: { ...material, name: 'Changed after the backup' },
+  })
+  assert.equal(changed.status, 200)
+  const restored = await fetch(`${url}/api/backups/${encodeURIComponent(backup.name)}/restore`, { method: 'POST' })
+  assert.equal(restored.status, 200)
+  assert.equal((await get(`/api/materials/${material.id}`)).name, material.name)
+  assert.deepEqual(await snapshot(path.join(data, 'recipes')), await snapshot(path.join(sample, 'recipes')))
 
   const zipView = path.join(root, 'only the starter')
   await mkdir(zipView)

@@ -4,8 +4,10 @@ ColorLab is a bilingual (Arabic and English) color formulation and printing-past
 
 - [Product requirements](docs/PRD.md)
 - [Design](docs/superpowers/specs/2026-12-26-colorlab-design.md)
+- [Version 3 roadmap](docs/superpowers/specs/2026-12-26-prd-v3-roadmap.md)
+- [Data folder and export file](docs/data-format.md)
 
-All five planned stages are built. [The PRD check](docs/prd-check.md) lists how each requirement is met and what still needs a person to confirm.
+The five stages of version 0.1.0 are built, and so is stage 6 of the version 3 requirements: small doses, backup, restore and export. Later stages are planned in the roadmap. [The PRD check](docs/prd-check.md) lists how each built requirement is met and what still needs a person to confirm.
 
 ## Develop
 
