@@ -40,6 +40,11 @@ try {
   execFileSync(path.join(system, 'tar.exe'), ['-xf', path.resolve('release/ColorLab.zip')], { cwd: home })
   assert.deepEqual((await readdir(folder)).sort(), ['READ ME FIRST.txt', starter, 'app'].sort())
 
+  const notices = await readFile(path.join(folder, 'app', 'THIRD-PARTY-LICENSES.txt'), 'utf8')
+  for (const name of ['react', 'react-router', 'lucide-react', '@fontsource/ibm-plex-sans', '@fontsource/ibm-plex-sans-arabic', 'fastify', 'glob', 'minimatch', 'zod']) {
+    assert.ok(notices.includes(`\n${name} `), `the license notice for ${name} is missing`)
+  }
+
   const first = launch(folder)
   const url = await waitForUrl(first)
   assert.equal((await (await fetch(`${url}/api/health`)).json()).app, 'ColorLab')
