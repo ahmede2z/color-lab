@@ -2,7 +2,7 @@ import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'n
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { beforeEach, expect, test, vi } from 'vitest'
-import { backupFolder, BackupStore, DamagedBackupError } from './backup.ts'
+import { backupFolder, BackupStore, DamagedBackupError, RestoreInterruptedError } from './backup.ts'
 import { NewerDataError, prepareData, readFormat } from './data-folder.ts'
 import { NotFoundError } from './records.ts'
 import { snapshot } from './snapshot.ts'
@@ -191,7 +191,9 @@ test.each(['my data', 'my data.restoring'])('when "%s" cannot be moved, the curr
   await writeFile(path.join(dataDir, 'extra.json'), '{}')
   const before = await snapshot(dataDir)
   held.isHeld = (from) => path.basename(from) === folder
-  await expect(backups.restore(name)).rejects.toThrow('held by another program')
+  const error = await backups.restore(name).catch((e) => e)
+  expect(error).not.toBeInstanceOf(RestoreInterruptedError)
+  expect(error.message).toBe('held by another program')
   expect(await snapshot(dataDir)).toEqual(before)
   expect(await siblings()).toEqual(['my data', 'my data-backups'])
 })
@@ -202,13 +204,26 @@ test('when the work cannot even be moved back, the next start does it', async ()
   await writeFile(path.join(dataDir, 'extra.json'), '{}')
   const before = await snapshot(dataDir)
   held.isHeld = (from) => /\.(restoring|replaced)$/.test(from)
-  await expect(backups.restore(name)).rejects.toThrow('start it again')
+  const error = await backups.restore(name).catch((e) => e)
+  expect(error).toBeInstanceOf(RestoreInterruptedError)
+  expect(error.message).toMatch('start it again')
+  expect(error.cause).toMatchObject({ code: 'EPERM' })
   expect(await siblings()).toEqual(['my data-backups', 'my data.replaced', 'my data.restoring'])
 
   held.isHeld = () => false
   await prepareData(dataDir)
   expect(await snapshot(dataDir)).toEqual(before)
   expect(await siblings()).toEqual(['my data', 'my data-backups'])
+})
+
+test('when the restored work cannot be prepared, it is already in place', async () => {
+  const { name } = await backups.create('manual')
+  await writeFile(path.join(dataDir, 'extra.json'), '{}')
+  held.isHeld = (from) => from.endsWith('before-update.tmp')
+  const error = await backups.restore(name).catch((e) => e)
+  expect(error).toBeInstanceOf(RestoreInterruptedError)
+  expect(error.cause).toMatchObject({ code: 'EPERM' })
+  expect(await snapshot(dataDir)).toEqual(await snapshot(sample))
 })
 
 test('a restore first settles one that was interrupted', async () => {

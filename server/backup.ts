@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { createReadStream, createWriteStream, type Dirent } from 'node:fs'
-import { access, lstat, mkdir, readdir, rm } from 'node:fs/promises'
+import { access, lstat, mkdir, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -29,6 +29,9 @@ export class DamagedBackupError extends Error {
     super(`The backup "${name}" was changed or is incomplete`)
   }
 }
+
+/** The restore stopped after the data folder was moved. Nothing may be saved until the next start has settled it. */
+export class RestoreInterruptedError extends Error {}
 
 export const backupFolder = (dataDir: string) => `${path.resolve(dataDir)}-backups`
 
@@ -101,10 +104,12 @@ async function copyChecked(from: string, files: string[], to: string): Promise<C
 
 const twoDigits = (value: number) => String(value).padStart(2, '0')
 
+/** The user's own date, such as 2026-12-26. */
+export const dateText = (now: Date) => [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(twoDigits).join('-')
+
 function backupName(now: Date, reason: BackupReason): string {
-  const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(twoDigits).join('-')
   const time = [now.getHours(), now.getMinutes(), now.getSeconds()].map(twoDigits).join('-')
-  return `${date} ${time} ${reason}`
+  return `${dateText(now)} ${time} ${reason}`
 }
 
 const describe = (name: string, { contents, createdAt, reason, formatVersion }: Manifest): Backup => ({
@@ -221,7 +226,7 @@ export class BackupStore {
       await renameWithRetry(restoring, this.#dataDir)
     } catch (error) {
       await renameWithRetry(replaced, this.#dataDir).catch((cause) => {
-        throw new Error('The restore was interrupted. Close ColorLab and start it again to get your work back.', { cause })
+        throw new RestoreInterruptedError('The restore was interrupted. Close ColorLab and start it again to get your work back.', { cause })
       })
       await removeFolder(restoring).catch(() => {})
       throw error
@@ -229,6 +234,8 @@ export class BackupStore {
 
     // The restored data is in place. If the earlier folder is held open, the next start removes it.
     await removeFolder(replaced).catch(() => {})
-    await prepareData(this.#dataDir)
+    await prepareData(this.#dataDir).catch((cause) => {
+      throw new RestoreInterruptedError('The backup is in place but not ready to use. Close ColorLab and start it again.', { cause })
+    })
   }
 }

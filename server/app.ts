@@ -4,8 +4,12 @@ import fastifyStatic from '@fastify/static'
 import Fastify, { type FastifyInstance } from 'fastify'
 import { ZodError } from 'zod'
 import { settingsChangeSchema, type SettingsResponse } from '../shared/settings.ts'
+import { addBackupRoutes } from './backup-routes.ts'
+import { DamagedBackupError, RestoreInterruptedError } from './backup.ts'
+import { NewerDataError } from './data-folder.ts'
 import { FileMissingError, TooLargeError } from './documents.ts'
 import { DamagedFileError } from './files.ts'
+import { Gate, gateRequests, GateShutError } from './gate.ts'
 import { addRecordRoutes } from './record-routes.ts'
 import { NotFoundError } from './records.ts'
 import { ConflictError, SettingsStore } from './settings.ts'
@@ -18,8 +22,13 @@ export function instanceId(dataDir: string): string {
 }
 
 export function buildApp({ dataDir, webDir, allowedOrigins = [] }: AppOptions): FastifyInstance {
-  // Without this, a connection the browser opened but never used would keep the helper from closing.
-  const app = Fastify({ forceCloseConnections: true })
+  const app = Fastify({
+    // Without this, a connection the browser opened but never used would keep the helper from closing.
+    forceCloseConnections: true,
+    // The user can give a backup folder a long name, and Arabic letters are longer in an address.
+    routerOptions: { maxParamLength: 3000 },
+  })
+  const gate = new Gate()
   const settings = new SettingsStore(dataDir)
 
   // Checking Host as well as Origin stops a website from reaching the helper through its own domain name.
@@ -29,6 +38,7 @@ export function buildApp({ dataDir, webDir, allowedOrigins = [] }: AppOptions): 
     const localOrigin = !origin || origin === `http://${host}` || allowedOrigins.includes(origin)
     if (!localHost || !localOrigin) return reply.code(403).send({ error: 'forbidden' })
   })
+  gateRequests(app, gate)
 
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof ZodError) return reply.code(400).send({ error: 'invalid' })
@@ -39,10 +49,13 @@ export function buildApp({ dataDir, webDir, allowedOrigins = [] }: AppOptions): 
     if (error instanceof DamagedFileError) {
       return reply.code(409).send({ error: 'damaged', fileName: error.fileName })
     }
+    if (error instanceof DamagedBackupError) return reply.code(409).send({ error: 'backup-damaged' })
+    if (error instanceof NewerDataError) return reply.code(409).send({ error: 'backup-newer' })
+    if (error instanceof GateShutError) return reply.code(503).send({ error: 'restart-needed' })
     const status = (error as { statusCode?: number }).statusCode ?? 500
     if (status < 500) return reply.code(status).send({ error: 'invalid' })
     console.error(error)
-    return reply.code(500).send({ error: 'failed' })
+    return reply.code(500).send({ error: error instanceof RestoreInterruptedError ? 'restart-needed' : 'failed' })
   })
 
   app.get('/api/health', async () => ({ app: 'ColorLab', instance: instanceId(dataDir) }))
@@ -51,7 +64,8 @@ export function buildApp({ dataDir, webDir, allowedOrigins = [] }: AppOptions): 
 
   app.put('/api/settings', async (request) => settings.update(settingsChangeSchema.parse(request.body)))
 
-  addRecordRoutes(app, dataDir)
+  const stores = addRecordRoutes(app, dataDir)
+  addBackupRoutes(app, dataDir, gate, stores)
 
   if (webDir) app.register(fastifyStatic, { root: webDir })
 

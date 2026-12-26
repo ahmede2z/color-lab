@@ -1,0 +1,98 @@
+import { Readable } from 'node:stream'
+import { setTimeout as delay } from 'node:timers/promises'
+import Fastify from 'fastify'
+import { beforeEach, expect, test } from 'vitest'
+import { Gate, gateRequests, GateShutError } from './gate.ts'
+
+let gate: Gate
+let log: string[]
+beforeEach(() => {
+  gate = new Gate()
+  log = []
+})
+
+const visit = async (name: string) => {
+  const leave = await gate.enter()
+  log.push(name)
+  return leave
+}
+const work = (name: string, during: Promise<unknown> = Promise.resolve()) => gate.exclusive(async () => {
+  log.push(`${name} starts`)
+  await during
+  log.push(`${name} ends`)
+  return name
+})
+
+test('normal visits do not wait for each other', async () => {
+  await visit('a')
+  await visit('b')
+  expect(log).toEqual(['a', 'b'])
+})
+
+test('exclusive work waits for everyone inside, and later visits wait for it', async () => {
+  const leaveA = await visit('a')
+  const leaveB = await visit('b')
+  const result = work('restore')
+  const late = visit('late')
+  leaveA()
+  await delay(10)
+  expect(log).toEqual(['a', 'b'])
+  leaveB()
+  expect(await result).toBe('restore')
+  await late
+  expect(log).toEqual(['a', 'b', 'restore starts', 'restore ends', 'late'])
+})
+
+test('exclusive work runs one at a time', async () => {
+  await Promise.all([work('first', delay(10)), work('second')])
+  expect(log).toEqual(['first starts', 'first ends', 'second starts', 'second ends'])
+})
+
+test('work that throws reopens the gate', async () => {
+  await expect(gate.exclusive(async () => { throw new Error('no') })).rejects.toThrow('no')
+  await visit('a')
+  expect(log).toEqual(['a'])
+})
+
+test('leaving twice counts once', async () => {
+  const leaveA = await visit('a')
+  const leaveB = await visit('b')
+  leaveA()
+  leaveA()
+  const result = work('restore')
+  await delay(10)
+  expect(log).toEqual(['a', 'b'])
+  leaveB()
+  await result
+})
+
+test('a gate that is shut refuses visits and work, also those already waiting', async () => {
+  const leave = await visit('a')
+  const waiting = [work('restore'), visit('late')].map((promise) => expect(promise).rejects.toThrow(GateShutError))
+  gate.shut()
+  leave()
+  await Promise.all(waiting)
+  await expect(visit('b')).rejects.toThrow(GateShutError)
+  await expect(work('backup')).rejects.toThrow(GateShutError)
+  expect(log).toEqual(['a'])
+})
+
+test('a request stays inside until the file it sent is closed', async () => {
+  const app = Fastify()
+  gateRequests(app, gate)
+  const closing = Promise.withResolvers<void>()
+  app.get('/api/file', async () => new Readable({
+    read() {
+      this.push('content')
+      this.push(null)
+    },
+    destroy: (error, done) => { void closing.promise.then(() => done(error)) },
+  }))
+  expect((await app.inject('/api/file')).body).toBe('content')
+  const result = work('restore')
+  await delay(20)
+  expect(log).toEqual([])
+  closing.resolve()
+  await result
+  await app.close()
+})
