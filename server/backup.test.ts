@@ -47,6 +47,9 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   return { ...fs, readdir }
 })
 
+// These tests copy, check and move whole folders, which is slow on GitHub's computers.
+vi.setConfig({ testTimeout: 30_000 })
+
 const sample = path.join(import.meta.dirname, 'fixtures', 'data-v1')
 const id = '22ba4063-d7dd-4f21-bf22-807cfdf7b6cd'
 

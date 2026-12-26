@@ -1,11 +1,14 @@
 import { cp, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { beforeEach, expect, test } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import { backupFolder, BackupStore } from './backup.ts'
 import { NewerDataError, prepareData, readFormat } from './data-folder.ts'
 import { DamagedFileError } from './files.ts'
 import { snapshot } from './snapshot.ts'
+
+// These tests copy, check and move whole folders, which is slow on GitHub's computers.
+vi.setConfig({ testTimeout: 30_000 })
 
 const sample = path.join(import.meta.dirname, 'fixtures', 'data-v1')
 

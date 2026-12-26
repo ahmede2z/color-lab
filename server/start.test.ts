@@ -21,6 +21,9 @@ vi.mock('./files.ts', async (importOriginal) => {
   }
 })
 
+// These tests copy, check and move whole folders, which is slow on GitHub's computers.
+vi.setConfig({ testTimeout: 30_000 })
+
 const sample = path.join(import.meta.dirname, 'fixtures', 'data-v1')
 
 const cleanup: (() => Promise<unknown>)[] = []
