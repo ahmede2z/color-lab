@@ -33,4 +33,4 @@ Open <http://127.0.0.1:5173/?launch=1>. Development data is saved in `data/`, wh
 npm run package
 ```
 
-This creates `release/ColorLab/` and `release/ColorLab.zip`. The zip includes its own copy of Node.js, so the user installs nothing. It never includes a `data` folder.
+This creates `release/ColorLab/` and `release/ColorLab.zip`. The zip includes its own copy of Node.js, so the user installs nothing. It never includes a `data` folder. License notices for all bundled software are collected into `app/THIRD-PARTY-LICENSES.txt`; the build stops if one is missing.

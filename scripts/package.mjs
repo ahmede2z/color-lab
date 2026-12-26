@@ -4,6 +4,8 @@ import { execFileSync } from 'node:child_process'
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { build } from 'esbuild'
+import { build as buildWeb } from 'vite'
+import { licenseNotices } from './licenses.mjs'
 
 const NODE_VERSION = 'v26.15.1'
 const release = path.resolve('release')
@@ -48,6 +50,33 @@ async function getNode() {
 
 const node = await getNode()
 
+const bundled = []
+await buildWeb({
+  plugins: [{
+    name: 'list-bundled-files',
+    generateBundle(options, bundle) {
+      for (const item of Object.values(bundle)) {
+        bundled.push(...(item.moduleIds ?? []), ...(item.originalFileNames ?? []).map((name) => path.resolve('web', name)))
+      }
+    },
+  }],
+})
+const server = await build({
+  entryPoints: ['server/main.ts'],
+  outfile: path.join(app, 'server.cjs'),
+  bundle: true,
+  platform: 'node',
+  format: 'cjs',
+  target: 'node26',
+  legalComments: 'eof',
+  metafile: true,
+  write: false,
+})
+for (const { inputs } of Object.values(server.metafile.outputs)) {
+  bundled.push(...Object.keys(inputs).filter((name) => inputs[name].bytesInOutput > 0))
+}
+const notices = await licenseNotices(bundled)
+
 // Only the program is replaced. A data folder left by trying the release is never touched.
 await mkdir(app, { recursive: true })
 // Windows locks node.exe while ColorLab is open, so an identical one is left in place.
@@ -66,15 +95,8 @@ await Promise.all([
   writeFile(path.join(app, 'NODE-LICENSE.txt'), node.license),
   cp('launcher/Start ColorLab.cmd', path.join(folder, 'Start ColorLab.cmd')),
   cp('launcher/READ ME FIRST.txt', path.join(folder, 'READ ME FIRST.txt')),
-  build({
-    entryPoints: ['server/main.ts'],
-    outfile: path.join(app, 'server.cjs'),
-    bundle: true,
-    platform: 'node',
-    format: 'cjs',
-    target: 'node26',
-    legalComments: 'eof',
-  }),
+  writeFile(path.join(app, 'server.cjs'), server.outputFiles[0].contents),
+  writeFile(path.join(app, 'THIRD-PARTY-LICENSES.txt'), notices),
 ])
 
 const zip = path.join(release, 'ColorLab.zip')
