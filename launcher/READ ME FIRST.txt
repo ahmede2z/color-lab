@@ -1,0 +1,37 @@
+﻿ColorLab
+========
+
+طريقة التشغيل
+-------------
+1. إذا وصلك ملف ZIP: انقر عليه بزر الماوس الأيمن واختر "استخراج الكل" (Extract All).
+2. افتح مجلد ColorLab، ثم انقر مرتين على "Start ColorLab".
+3. سيفتح البرنامج في المتصفح. اترك النافذة السوداء الصغيرة مفتوحة أثناء العمل.
+4. لإغلاق البرنامج، أغلق النافذة السوداء.
+
+قد يعرض Windows تحذيرًا في أول مرة لأن البرنامج غير موقّع من ناشر مسجّل.
+إذا كان الملف قد وصلك من شخص تثق به، اختر "مزيد من المعلومات" (More info) ثم "تشغيل على أي حال" (Run anyway).
+
+أعمالك
+------
+كل أعمالك محفوظة في مجلد "data" داخل مجلد ColorLab، ويظهر بعد أول عملية حفظ.
+للنسخ الاحتياطي: أغلق ColorLab ثم انسخ مجلد "data" إلى مكان آمن.
+للتحديث: أغلق ColorLab واستبدل مجلد "app" فقط. لا تحذف مجلد "data".
+
+
+How to start
+------------
+1. If you received a ZIP file, right-click it and choose "Extract All".
+2. Open the ColorLab folder and double-click "Start ColorLab".
+3. ColorLab opens in your browser. Keep the small black window open while you work.
+4. To stop ColorLab, close the black window.
+
+Windows may show a warning the first time, because the program is not signed by a
+registered publisher. If you received it from someone you trust, choose "More info"
+and then "Run anyway".
+
+Your work
+---------
+All your work is saved in the "data" folder inside the ColorLab folder. It appears
+after the first save.
+To back up: close ColorLab, then copy the "data" folder to a safe place.
+To update: close ColorLab and replace only the "app" folder. Do not delete "data".
