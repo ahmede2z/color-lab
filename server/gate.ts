@@ -3,8 +3,12 @@ import type { FastifyInstance, FastifyRequest } from 'fastify'
 
 export class GateShutError extends Error {}
 
+/** Someone stayed inside too long, so the exclusive work was not started. */
+export class BusyError extends Error {}
+
 /** Lets normal visits in together, and exclusive work in only alone. */
 export class Gate {
+  readonly #waitLimit: number
   #inside = 0
   /** Exclusive work that is waiting or running. */
   #exclusive = 0
@@ -12,6 +16,11 @@ export class Gate {
   #emptied = Promise.withResolvers<void>()
   #reopened = Promise.withResolvers<void>()
   #isShut = false
+
+  /** `waitLimit` is how many milliseconds exclusive work waits for those inside. */
+  constructor(waitLimit = 30_000) {
+    this.#waitLimit = waitLimit
+  }
 
   /** Waits while exclusive work is waiting or running. Returns the function that leaves. */
   async enter(): Promise<() => void> {
@@ -27,16 +36,15 @@ export class Gate {
     }
   }
 
-  /** Waits for everyone inside to leave. Never call it from inside, because it would wait for itself. */
+  /** Waits for everyone inside to leave, and gives up after the limit. Never call it from inside, because it would wait for itself. */
   exclusive<T>(work: () => Promise<T>): Promise<T> {
     if (this.#exclusive++ === 0) this.#reopened = Promise.withResolvers()
+    const deadline = performance.now() + this.#waitLimit
     const result = this.#queue.then(async () => {
       try {
-        if (this.#inside) {
-          this.#emptied = Promise.withResolvers()
-          await this.#emptied.promise
-        }
+        if (this.#inside) await this.#untilEmpty(deadline)
         if (this.#isShut) throw new GateShutError()
+        if (this.#inside) throw new BusyError()
         return await work()
       } finally {
         if (--this.#exclusive === 0) this.#reopened.resolve()
@@ -44,6 +52,13 @@ export class Gate {
     })
     this.#queue = result.catch(() => {})
     return result
+  }
+
+  async #untilEmpty(deadline: number) {
+    const { promise, resolve } = this.#emptied = Promise.withResolvers<void>()
+    const timer = setTimeout(resolve, Math.max(0, deadline - performance.now()))
+    await promise
+    clearTimeout(timer)
   }
 
   /** Refuses everyone from now on, also those already waiting. */

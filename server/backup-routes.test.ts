@@ -171,6 +171,21 @@ test('a cancelled download lets a restore go on', async () => {
   expect(await result).toMatchObject(restored)
 })
 
+test('a download held open too long stops a backup or restore from starting, and saving goes on', async () => {
+  await app.close()
+  app = buildApp({ dataDir, waitLimit: 100 })
+  const name = await makeBackup()
+  const reading = await startReading()
+  const before = await snapshot(parent)
+  const busy = { status: 503, body: { error: 'busy' } }
+  expect(await restore(name)).toMatchObject(busy)
+  expect(await send('POST', 'backups')).toMatchObject(busy)
+  expect(await snapshot(parent)).toEqual(before)
+  expect((await setLanguage('ar')).status).toBe(200)
+  reading.destroy()
+  expect(await restore(name)).toMatchObject(restored)
+})
+
 test('a cancelled upload lets a restore go on', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   const name = await makeBackup()

@@ -9,26 +9,32 @@ import { DamagedBackupError, RestoreInterruptedError } from './backup.ts'
 import { NewerDataError } from './data-folder.ts'
 import { FileMissingError, TooLargeError } from './documents.ts'
 import { DamagedFileError } from './files.ts'
-import { Gate, gateRequests, GateShutError } from './gate.ts'
+import { BusyError, Gate, gateRequests, GateShutError } from './gate.ts'
 import { addRecordRoutes } from './record-routes.ts'
 import { NotFoundError } from './records.ts'
 import { ConflictError, SettingsStore } from './settings.ts'
 
-export type AppOptions = { dataDir: string; webDir?: string; allowedOrigins?: string[] }
+export type AppOptions = {
+  dataDir: string
+  webDir?: string
+  allowedOrigins?: string[]
+  /** How many milliseconds a backup or restore waits for other requests to end. */
+  waitLimit?: number
+}
 
 /** Identifies a data folder without revealing its path. */
 export function instanceId(dataDir: string): string {
   return createHash('sha256').update(path.resolve(dataDir).toLowerCase()).digest('hex').slice(0, 16)
 }
 
-export function buildApp({ dataDir, webDir, allowedOrigins = [] }: AppOptions): FastifyInstance {
+export function buildApp({ dataDir, webDir, allowedOrigins = [], waitLimit }: AppOptions): FastifyInstance {
   const app = Fastify({
     // Without this, a connection the browser opened but never used would keep the helper from closing.
     forceCloseConnections: true,
     // The user can give a backup folder a long name, and Arabic letters are longer in an address.
     routerOptions: { maxParamLength: 3000 },
   })
-  const gate = new Gate()
+  const gate = new Gate(waitLimit)
   const settings = new SettingsStore(dataDir)
 
   // Checking Host as well as Origin stops a website from reaching the helper through its own domain name.
@@ -51,6 +57,7 @@ export function buildApp({ dataDir, webDir, allowedOrigins = [] }: AppOptions): 
     }
     if (error instanceof DamagedBackupError) return reply.code(409).send({ error: 'backup-damaged' })
     if (error instanceof NewerDataError) return reply.code(409).send({ error: 'backup-newer' })
+    if (error instanceof BusyError) return reply.code(503).send({ error: 'busy' })
     if (error instanceof GateShutError) return reply.code(503).send({ error: 'restart-needed' })
     const status = (error as { statusCode?: number }).statusCode ?? 500
     if (status < 500) return reply.code(status).send({ error: 'invalid' })

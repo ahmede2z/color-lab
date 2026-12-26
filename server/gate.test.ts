@@ -2,7 +2,7 @@ import { Readable } from 'node:stream'
 import { setTimeout as delay } from 'node:timers/promises'
 import Fastify from 'fastify'
 import { beforeEach, expect, test } from 'vitest'
-import { Gate, gateRequests, GateShutError } from './gate.ts'
+import { BusyError, Gate, gateRequests, GateShutError } from './gate.ts'
 
 let gate: Gate
 let log: string[]
@@ -64,6 +64,27 @@ test('leaving twice counts once', async () => {
   expect(log).toEqual(['a', 'b'])
   leaveB()
   await result
+})
+
+test('exclusive work gives up when someone stays inside too long, and those waiting get in', async () => {
+  gate = new Gate(50)
+  const leave = await visit('reader')
+  const first = expect(work('restore')).rejects.toThrow(BusyError)
+  // It waits from the moment it was asked for, so a second request does not double the wait.
+  const second = expect(work('backup')).rejects.toThrow(BusyError)
+  const late = visit('late')
+  await first
+  await second
+  const leaveLate = await late
+  expect(log).toEqual(['reader', 'late'])
+  leave()
+  leaveLate()
+  expect(await work('restore')).toBe('restore')
+})
+
+test('the limit does not count the time the work itself takes', async () => {
+  gate = new Gate(20)
+  expect(await Promise.all([work('first', delay(80)), work('second')])).toEqual(['first', 'second'])
 })
 
 test('a gate that is shut refuses visits and work, also those already waiting', async () => {
