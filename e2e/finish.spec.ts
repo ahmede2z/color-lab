@@ -139,13 +139,16 @@ test('fast typing in a search box loses nothing on a slow computer', async ({ pa
     const box = page.getByRole(area).getByRole('searchbox')
     await box.click()
     await browser.send('Emulation.setCPUThrottlingRate', { rate: 8 })
-    const typed = [...'orange pigment 14'].map(async (letter, i) => {
-      await new Promise((resolve) => setTimeout(resolve, i * 80))
-      await page.keyboard.type(letter)
-    })
-    await Promise.all(typed)
+    // A typist does not wait for the page. Each key is a single message, so a busy computer cannot mix up their order.
+    const keys: Promise<unknown>[] = []
+    for (const key of 'orange pigment 14') {
+      keys.push(browser.send('Input.dispatchKeyEvent', { type: 'keyDown', key, text: key }))
+      keys.push(browser.send('Input.dispatchKeyEvent', { type: 'keyUp', key }))
+      await new Promise((resolve) => setTimeout(resolve, 80))
+    }
+    await Promise.all(keys)
     await browser.send('Emulation.setCPUThrottlingRate', { rate: 1 })
-    await expect(page.getByRole('main').getByRole('link', { name: /^Orange pigment/ })).toHaveText(['Orange pigment 14'])
     await expect(box).toHaveValue('orange pigment 14')
+    await expect(page.getByRole('main').getByRole('link', { name: /^Orange pigment/ })).toHaveText(['Orange pigment 14'])
   }
 })
