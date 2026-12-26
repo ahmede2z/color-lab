@@ -1,14 +1,19 @@
-import { mkdtemp } from 'node:fs/promises'
+import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { connect, createServer, type AddressInfo, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, expect, test } from 'vitest'
+import { BackupStore } from './backup.ts'
+import { NewerDataError, readFormat } from './data-folder.ts'
+import { snapshot } from './snapshot.ts'
 import { start } from './start.ts'
+
+const sample = path.join(import.meta.dirname, 'fixtures', 'data-v1')
 
 const cleanup: (() => Promise<unknown>)[] = []
 afterEach(async () => { for (const fn of cleanup.splice(0).reverse()) await fn() })
 
-const dataDir = () => mkdtemp(path.join(tmpdir(), 'colorlab start '))
+const dataDir = async () => path.join(await mkdtemp(path.join(tmpdir(), 'colorlab start ')), 'data')
 const occupy = () => new Promise<Server>((resolve) => {
   const server = createServer((socket) => socket.destroy())
   server.listen(0, '127.0.0.1', () => {
@@ -42,6 +47,37 @@ test('a second start finds the running copy, even on a later port', async () => 
   await run({ dataDir: dir, ports: [second!] })
   expect(await run({ dataDir: dir, ports: [first!, second!] }))
     .toMatchObject({ url: `http://127.0.0.1:${second}`, alreadyRunning: true })
+})
+
+test('a second start does not touch the data of the running copy', async () => {
+  const [port] = await freePorts(1)
+  const dir = await dataDir()
+  await run({ dataDir: dir, ports: [port!] })
+  // The running copy is in the middle of a restore, and its data is not marked yet.
+  await cp(sample, dir, { recursive: true })
+  await rm(path.join(dir, 'format.json'))
+  await cp(sample, `${dir}.restoring`, { recursive: true })
+  await cp(sample, `${dir}.replaced`, { recursive: true })
+  const before = await snapshot(path.dirname(dir))
+  expect(await run({ dataDir: dir, ports: [port!] })).toMatchObject({ alreadyRunning: true })
+  expect(await snapshot(path.dirname(dir))).toEqual(before)
+})
+
+test('starting with work from version 0.1.0 backs it up first', async () => {
+  const [port] = await freePorts(1)
+  const dir = await dataDir()
+  await cp(sample, dir, { recursive: true })
+  await run({ dataDir: dir, ports: [port!] })
+  expect((await new BackupStore(dir).list()).backups).toMatchObject([{ reason: 'before-update' }])
+  expect(await readFormat(dir)).toBe(2)
+})
+
+test('does not start with work from a newer version', async () => {
+  const [port] = await freePorts(1)
+  const dir = await dataDir()
+  await cp(sample, dir, { recursive: true })
+  await writeFile(path.join(dir, 'format.json'), '{ "version": 3 }')
+  await expect(start({ dataDir: dir, ports: [port!] })).rejects.toThrow(NewerDataError)
 })
 
 test('a different data folder starts its own copy', async () => {

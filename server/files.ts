@@ -29,6 +29,8 @@ export async function renameWithRetry(from: string, to: string) {
   }
 }
 
+export const removeFolder = (folder: string) => rm(folder, { recursive: true, force: true, maxRetries: 5 })
+
 export async function writeJsonAtomic(filePath: string, value: unknown): Promise<void> {
   await mkdir(path.dirname(filePath), { recursive: true })
   const temporary = `${filePath}.${randomUUID()}.tmp`

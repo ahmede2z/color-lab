@@ -28,11 +28,22 @@ test('work saved by version 0.1.0 opens completely', async () => {
   }
   const recipes: Stored<RecipeData>[] = (await get('/api/recipes')).json().records
   const original = recipes.find((recipe) => recipe.name === 'Orange transparent')!
+  const adjusted = recipes.find((recipe) => recipe.id !== original.id)!
   const document: Stored<DocumentData> = (await get('/api/documents')).json().records[0]
 
   const versions: Stored<RecipeData>[] = (await get(`/api/recipes/${original.id}/versions`)).json().records
   expect(versions.map((r) => r.revision)).toEqual([2, 1])
   expect(original).toMatchObject({ pasteType: 'transparent-water-based', ingredients: [{ quantity: 940 }, { quantity: 60 }] })
   expect((await get('/api/deleted')).json().records).toMatchObject([{ name: 'Old blue' }])
-  expect((await get(`/api/documents/${document.id}/files/2`)).statusCode).toBe(200)
+  expect((await get('/api/settings')).json()).toMatchObject({ settings: { language: 'en' }, damagedFile: null })
+
+  expect(adjusted.origin).toEqual({ id: original.id, revision: 2, name: 'Orange transparent' })
+  expect(adjusted.adjustment).toEqual({
+    fromFabric: 'Cotton jersey', change: 'More colorant', reason: 'Polyester takes the color less',
+  })
+
+  const red = (await get('/api/materials')).json().records.find((material: { name: string }) => material.name === 'أحمر 021')
+  expect(document.links).toEqual([{ collection: 'materials', id: red.id, name: 'أحمر 021' }])
+  const files = await Promise.all([1, 2].map((number) => get(`/api/documents/${document.id}/files/${number}`)))
+  expect(files.map((file) => file.body)).toEqual(['أحمر 021\nالنسخة الأولى\n', 'أحمر 021\nالنسخة الثانية\n'])
 })

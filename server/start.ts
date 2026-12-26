@@ -1,4 +1,5 @@
 import { buildApp, instanceId, type AppOptions } from './app.ts'
+import { prepareData } from './data-folder.ts'
 
 export type Running = { url: string; alreadyRunning: boolean; close(): Promise<void> }
 
@@ -21,6 +22,7 @@ export async function start({ ports, ...options }: AppOptions & { ports: number[
   const existing = urls[matches.indexOf(true)]
   if (existing) return { url: existing, alreadyRunning: true, close: async () => {} }
 
+  await prepareData(options.dataDir)
   for (const port of ports) {
     const app = buildApp(options)
     try {
