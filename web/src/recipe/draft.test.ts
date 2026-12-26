@@ -109,3 +109,14 @@ test('adjusting for another fabric keeps the original fabric on record', () => {
   const saved = { ...original, ...fromDraft(adjusted) }
   expect(duplicateOf(saved, 'x').adjustment).toBeNull()
 })
+
+test('a small dose survives scaling and switching', () => {
+  expect(quantities(scaleToBatch(draft(['1000', '0.01'], { batch: '1' })))).toEqual(['0.99999', '0.0000099999'])
+  expect(quantities(switchEntry(draft(['99.9999', '0.0001'], { entry: 'percent', batch: '10' }), 'weight'))).toEqual(['9.99999', '0.00001'])
+  expect(quantities(scaleToBatch(draft(['47', '3'], { batch: '1000' })))).toEqual(['940', '60'])
+})
+
+test('a very small saved share opens with all its digits', () => {
+  const data = fromDraft(draft(['0.00000123456'], { entry: 'percent', batch: '10' }))
+  expect(quantities(toDraft(data))).toEqual(['0.00000123456'])
+})
