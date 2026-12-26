@@ -1,26 +1,6 @@
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
-import { createServer, type AddressInfo } from 'node:net'
-import { tmpdir } from 'node:os'
+import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { expect, test as base } from '@playwright/test'
-import { start } from '../server/start.ts'
-
-const freePort = () => new Promise<number>((resolve) => {
-  const server = createServer()
-  server.listen(0, '127.0.0.1', () => {
-    const { port } = server.address() as AddressInfo
-    server.close(() => resolve(port))
-  })
-})
-
-const test = base.extend<{ dataDir: string; url: string }>({
-  dataDir: async ({}, use) => { await use(await mkdtemp(path.join(tmpdir(), 'colorlab e2e '))) },
-  url: async ({ dataDir }, use) => {
-    const running = await start({ dataDir, webDir: path.resolve('dist/web'), ports: [await freePort()] })
-    await use(running.url)
-    await running.close()
-  },
-})
+import { expect, test } from './setup.ts'
 
 test('starts in Arabic, switches to English and remembers it', async ({ page, url, dataDir }) => {
   await page.goto(url)

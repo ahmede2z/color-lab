@@ -1,3 +1,4 @@
+import type { CollectionName, DeletedList, RecordData, RecordList, Stored } from '../../shared/records.ts'
 import type { Settings, SettingsChange, SettingsResponse } from '../../shared/settings.ts'
 
 export class ApiError extends Error {
@@ -23,3 +24,20 @@ export const putSettings = (change: SettingsChange) =>
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(change),
   })
+
+const send = <T>(method: string, url: string, body?: unknown) =>
+  request<T>(url, body === undefined
+    ? { method }
+    : { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+
+export const listRecords = <K extends CollectionName>(name: K) =>
+  request<RecordList<RecordData[K]>>(`/api/${name}`)
+export const getRecord = <K extends CollectionName>(name: K, id: string) =>
+  request<Stored<RecordData[K]>>(`/api/${name}/${encodeURIComponent(id)}`)
+export const createRecord = <K extends CollectionName>(name: K, data: RecordData[K]) =>
+  send<Stored<RecordData[K]>>('POST', `/api/${name}`, data)
+export const updateRecord = <K extends CollectionName>(name: K, id: string, revision: number, data: RecordData[K]) =>
+  send<Stored<RecordData[K]>>('PUT', `/api/${name}/${id}`, { revision, data })
+export const deleteRecord = (name: CollectionName, id: string) => send('DELETE', `/api/${name}/${id}`)
+export const listDeleted = () => request<DeletedList>('/api/deleted')
+export const restoreRecord = (name: CollectionName, id: string) => send('POST', `/api/deleted/${name}/${id}/restore`)

@@ -1,5 +1,5 @@
 import { mkdtemp } from 'node:fs/promises'
-import { createServer, type AddressInfo, type Server } from 'node:net'
+import { connect, createServer, type AddressInfo, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, expect, test } from 'vitest'
@@ -54,4 +54,15 @@ test('a different data folder starts its own copy', async () => {
 test('explains when every port is busy', async () => {
   const busy = portOf(await occupy())
   await expect(start({ dataDir: await dataDir(), ports: [busy] })).rejects.toThrow(/no free port/i)
+})
+
+test('closes at once even when a browser holds an unused connection open', async () => {
+  const [port] = await freePorts(1)
+  const running = await start({ dataDir: await dataDir(), ports: [port!] })
+  const socket = connect(port!, '127.0.0.1')
+  cleanup.push(async () => socket.destroy())
+  await new Promise((resolve) => socket.once('connect', resolve))
+  await fetch(`${running.url}/api/health`)
+  const closed = running.close().then(() => 'closed')
+  expect(await Promise.race([closed, new Promise((resolve) => setTimeout(resolve, 1000, 'still open'))])).toBe('closed')
 })

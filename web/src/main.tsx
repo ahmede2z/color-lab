@@ -5,15 +5,8 @@ import '@fontsource/ibm-plex-sans-arabic/arabic-600.css'
 import './styles.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { launching } from './launch.ts'
 import { App } from './App.tsx'
-
-// The starter opens /?launch=1. Removing it means a page reload does not replay the welcome.
-const address = new URL(location.href)
-const launching = address.searchParams.has('launch')
-if (launching) {
-  address.searchParams.delete('launch')
-  history.replaceState(null, '', address)
-}
 
 // Load the fonts first so text does not change shape during the welcome.
 const fonts = Promise.all([

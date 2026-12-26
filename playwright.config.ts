@@ -6,6 +6,7 @@ export default defineConfig({
   fullyParallel: true,
   workers: 4,
   timeout: 15_000,
+  expect: { timeout: 3000 },
   // Uses the copy of Edge that comes with Windows, so no browser download is needed.
-  use: { channel: 'msedge', viewport: { width: 1280, height: 800 } },
+  use: { actionTimeout: 3000, channel: 'msedge', viewport: { width: 1280, height: 800 } },
 })

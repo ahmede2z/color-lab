@@ -17,7 +17,8 @@ export function instanceId(dataDir: string): string {
 }
 
 export function buildApp({ dataDir, webDir, allowedOrigins = [] }: AppOptions): FastifyInstance {
-  const app = Fastify()
+  // Without this, a connection the browser opened but never used would keep the helper from closing.
+  const app = Fastify({ forceCloseConnections: true })
   const settings = new SettingsStore(dataDir)
 
   // Checking Host as well as Origin stops a website from reaching the helper through its own domain name.
