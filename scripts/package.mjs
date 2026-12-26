@@ -12,10 +12,20 @@ const release = path.resolve('release')
 const folder = path.join(release, 'ColorLab')
 const app = path.join(folder, 'app')
 
-async function download(name) {
-  const response = await fetch(`https://nodejs.org/dist/${NODE_VERSION}/${name}`)
-  if (!response.ok) throw new Error(`Could not download ${name}: ${response.status}`)
-  return Buffer.from(await response.arrayBuffer())
+/** Downloads a file. A server can be busy for a moment, so it tries a few times before giving up. */
+async function download(url) {
+  let problem
+  for (const pause of [0, 2, 5, 15]) {
+    await new Promise((resolve) => setTimeout(resolve, pause * 1000))
+    try {
+      const response = await fetch(url)
+      if (response.ok) return Buffer.from(await response.arrayBuffer())
+      problem = response.status
+    } catch (error) {
+      problem = error.cause?.code ?? error.message
+    }
+  }
+  throw new Error(`Could not download ${url}: ${problem}`)
 }
 
 /** Returns the path of a node.exe whose checksum matches the one published by nodejs.org. */
@@ -27,17 +37,14 @@ async function getNode() {
     try {
       return await readFile(target)
     } catch {
-      const content = await download(name)
+      const content = await download(`https://nodejs.org/dist/${NODE_VERSION}/${name}`)
       await writeFile(target, content)
       return content
     }
   }
   const [sums, license, program] = await Promise.all([
     cached('SHASUMS256.txt', 'SHASUMS256.txt'),
-    fetch(`https://raw.githubusercontent.com/nodejs/node/${NODE_VERSION}/LICENSE`).then(async (response) => {
-      if (!response.ok) throw new Error(`Could not download the Node.js license: ${response.status}`)
-      return response.text()
-    }),
+    download(`https://raw.githubusercontent.com/nodejs/node/${NODE_VERSION}/LICENSE`).then((content) => content.toString()),
     cached('node.exe', 'win-x64/node.exe'),
   ])
   const expected = sums.toString().split('\n').find((line) => line.trim().endsWith(' win-x64/node.exe'))?.split(/\s+/)[0]
