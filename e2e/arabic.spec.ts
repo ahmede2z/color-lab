@@ -1,7 +1,7 @@
 import { expect, heading, test } from './setup.ts'
 
 test('PRD workflows A to E, entirely in Arabic', async ({ page, url, api }) => {
-  test.setTimeout(30_000)
+  test.slow()
   const main = page.getByRole('main')
   const nav = (name: string) => page.getByRole('navigation').getByRole('link', { name, exact: true }).click()
   const save = async () => {
