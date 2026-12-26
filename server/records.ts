@@ -1,0 +1,127 @@
+import { randomUUID } from 'node:crypto'
+import { access, mkdir, readdir } from 'node:fs/promises'
+import path from 'node:path'
+import { z } from 'zod'
+import {
+  collections, metaSchema,
+  type CollectionName, type DeletedRecord, type RecordData, type RecordList, type Stored,
+} from '../shared/records.ts'
+import { DamagedFileError, errorCode, readJson, renameWithRetry, writeJsonAtomic } from './files.ts'
+import { ConflictError } from './settings.ts'
+
+export class NotFoundError extends Error {}
+
+const isId = (text: string) => z.uuid().safeParse(text).success
+
+/**
+ * Saves one type of record under the data folder.
+ * Recipes are folders holding `current.json` and every saved version. Other records are single files.
+ */
+export class RecordStore<K extends CollectionName> {
+  readonly name: K
+  readonly #dataDir: string
+  readonly #versioned: boolean
+  readonly #schema: z.ZodType<Stored<RecordData[K]>>
+  #queue: Promise<unknown> = Promise.resolve()
+
+  constructor(dataDir: string, name: K) {
+    this.name = name
+    this.#dataDir = dataDir
+    this.#versioned = name === 'recipes'
+    this.#schema = collections[name].extend(metaSchema.shape) as unknown as z.ZodType<Stored<RecordData[K]>>
+  }
+
+  /** The file or folder that is this record. */
+  #entry(folder: string, id: string) {
+    return `${folder}/${id}${this.#versioned ? '' : '.json'}`
+  }
+
+  #read(folder: string, id: string) {
+    const file = this.#entry(folder, id) + (this.#versioned ? '/current.json' : '')
+    return readJson(path.join(this.#dataDir, file), this.#schema, file)
+  }
+
+  async #write(record: Stored<RecordData[K]>) {
+    const entry = path.join(this.#dataDir, this.#entry(this.name, record.id))
+    if (!this.#versioned) return writeJsonAtomic(entry, record)
+    // The version goes first: if this is interrupted, the current recipe is still the earlier, complete one.
+    await writeJsonAtomic(path.join(entry, 'versions', `${String(record.revision).padStart(4, '0')}.json`), record)
+    await writeJsonAtomic(path.join(entry, 'current.json'), record)
+  }
+
+  async #readAll(folder: string): Promise<RecordList<RecordData[K]>> {
+    const names = await readdir(path.join(this.#dataDir, folder)).catch((error) => {
+      if (errorCode(error) === 'ENOENT') return []
+      throw error
+    })
+    const ids = names.map((name) => (this.#versioned ? name : name.replace(/\.json$/, ''))).filter(isId)
+    const damagedFiles: string[] = []
+    const records = await Promise.all(ids.map((id) => this.#read(folder, id).catch((error) => {
+      if (!(error instanceof DamagedFileError)) throw error
+      damagedFiles.push(error.fileName)
+      return null
+    })))
+    return { records: records.filter((record) => record !== null), damagedFiles }
+  }
+
+  /** Runs changes one after another, so each sees the result of the one before. */
+  #change<T>(work: () => Promise<T>): Promise<T> {
+    const result = this.#queue.then(work)
+    this.#queue = result.catch(() => {})
+    return result
+  }
+
+  async #move(id: string, from: string, to: string) {
+    if (!isId(id)) throw new NotFoundError()
+    const source = path.join(this.#dataDir, this.#entry(from, id))
+    const target = path.join(this.#dataDir, this.#entry(to, id))
+    await access(source).catch(() => { throw new NotFoundError() })
+    if (await access(target).then(() => true, () => false)) throw new ConflictError()
+    await mkdir(path.dirname(target), { recursive: true })
+    await renameWithRetry(source, target)
+  }
+
+  list() {
+    return this.#readAll(this.name)
+  }
+
+  async get(id: string): Promise<Stored<RecordData[K]>> {
+    const record = isId(id) ? await this.#read(this.name, id) : null
+    if (!record) throw new NotFoundError()
+    return record
+  }
+
+  create(data: RecordData[K]) {
+    return this.#change(async () => {
+      const now = new Date().toISOString()
+      const record = { ...data, id: randomUUID(), revision: 1, createdAt: now, updatedAt: now }
+      await this.#write(record)
+      return record
+    })
+  }
+
+  update(id: string, revision: number, data: RecordData[K]) {
+    return this.#change(async () => {
+      const current = await this.get(id)
+      if (current.revision !== revision) throw new ConflictError()
+      const record = {
+        ...data, id, revision: revision + 1, createdAt: current.createdAt, updatedAt: new Date().toISOString(),
+      }
+      await this.#write(record)
+      return record
+    })
+  }
+
+  remove(id: string) {
+    return this.#change(() => this.#move(id, this.name, `deleted/${this.name}`))
+  }
+
+  restore(id: string) {
+    return this.#change(() => this.#move(id, `deleted/${this.name}`, this.name))
+  }
+
+  async listDeleted(): Promise<{ records: DeletedRecord[]; damagedFiles: string[] }> {
+    const { records, damagedFiles } = await this.#readAll(`deleted/${this.name}`)
+    return { records: records.map(({ id, name }) => ({ collection: this.name, id, name })), damagedFiles }
+  }
+}

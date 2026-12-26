@@ -6,18 +6,18 @@ import type { z } from 'zod'
 
 export class DamagedFileError extends Error {
   readonly fileName: string
-  constructor(filePath: string, cause: unknown) {
-    super(`Cannot read ${path.basename(filePath)}: the file is damaged`, { cause })
-    this.fileName = path.basename(filePath)
+  constructor(fileName: string, cause: unknown) {
+    super(`Cannot read ${fileName}: the file is damaged`, { cause })
+    this.fileName = fileName
   }
 }
 
-function errorCode(error: unknown): string | undefined {
+export function errorCode(error: unknown): string | undefined {
   return (error as NodeJS.ErrnoException | null)?.code
 }
 
 // Virus scanners and OneDrive can hold a file open for a moment on Windows.
-async function renameWithRetry(from: string, to: string) {
+export async function renameWithRetry(from: string, to: string) {
   for (let attempt = 1; ; attempt++) {
     try {
       return await rename(from, to)
@@ -47,7 +47,11 @@ export async function writeJsonAtomic(filePath: string, value: unknown): Promise
   }
 }
 
-export async function readJson<T>(filePath: string, schema: z.ZodType<T>): Promise<T | null> {
+export async function readJson<T>(
+  filePath: string,
+  schema: z.ZodType<T>,
+  displayName = path.basename(filePath),
+): Promise<T | null> {
   let text: string
   try {
     text = await readFile(filePath, 'utf8')
@@ -58,6 +62,6 @@ export async function readJson<T>(filePath: string, schema: z.ZodType<T>): Promi
   try {
     return schema.parse(JSON.parse(text))
   } catch (error) {
-    throw new DamagedFileError(filePath, error)
+    throw new DamagedFileError(displayName, error)
   }
 }
