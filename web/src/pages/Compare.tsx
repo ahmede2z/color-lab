@@ -1,4 +1,4 @@
-import { Link, useSearchParams } from 'react-router'
+import { Link } from 'react-router'
 import { compareRecipes } from '../../../shared/compare.ts'
 import type { RecipeData, Stored } from '../../../shared/records.ts'
 import { listRecords, listVersions } from '../api.ts'
@@ -7,6 +7,7 @@ import { useI18n } from '../i18n.tsx'
 import { Help } from '../ui/Help.tsx'
 import { formatDate, kindNames, pasteLabel } from '../labels.ts'
 import { Field } from '../ui/fields.tsx'
+import { useFilters } from '../ui/SearchBox.tsx'
 import { DamagedFiles, LoadStatus } from '../ui/Status.tsx'
 import { useLoad } from '../useLoad.ts'
 import { newestFirst } from './Recipes.tsx'
@@ -16,8 +17,8 @@ type Side = 'a' | 'b'
 /** The two choices live in the page address, so a comparison can be reloaded or returned to. */
 export function Compare() {
   const { language, t } = useI18n()
-  const [params, setParams] = useSearchParams()
-  const ids = { a: params.get('a') ?? '', b: params.get('b') ?? '' }
+  const filters = useFilters()
+  const ids = { a: filters.get('a'), b: filters.get('b') }
   const recipes = useLoad(() => listRecords('recipes'))
   const versionsA = useLoad(async () => (ids.a ? listVersions(ids.a) : null), ids.a)
   const versionsB = useLoad(async () => (ids.b ? listVersions(ids.b) : null), ids.b)
@@ -26,15 +27,14 @@ export function Compare() {
   const loads = { a: versionsA, b: versionsB }
   const versions = (side: Side) => (loads[side].data?.records ?? []).filter((version) => version.id === ids[side])
   const chosen = (side: Side) =>
-    versions(side).find((version) => version.revision === Number(params.get(`${side}v`))) ?? versions(side)[0]
-  const choose = (part: Record<string, string>) => setParams({ ...Object.fromEntries(params), ...part }, { replace: true })
+    versions(side).find((version) => version.revision === Number(filters.get(`${side}v`))) ?? versions(side)[0]
   const [a, b] = [chosen('a'), chosen('b')]
 
   const picker = (side: Side) => (
     <div className="compare-side">
       <Field label={t(side === 'a' ? 'firstRecipe' : 'secondRecipe')}>
         {(id) => (
-          <select id={id} value={ids[side]} onChange={(event) => choose({ [side]: event.target.value, [`${side}v`]: '' })}>
+          <select id={id} value={ids[side]} onChange={(event) => filters.change({ [side]: event.target.value, [`${side}v`]: '' })}>
             <option value="">{t('chooseRecipe')}</option>
             {newestFirst(recipes.data!.records).map((recipe) => <option key={recipe.id} value={recipe.id}>{recipe.name}</option>)}
           </select>
@@ -43,7 +43,7 @@ export function Compare() {
       {versions(side).length > 0 && (
         <Field label={t('versionLabel')}>
           {(id) => (
-            <select id={id} value={chosen(side)!.revision} onChange={(event) => choose({ [`${side}v`]: event.target.value })}>
+            <select id={id} value={chosen(side)!.revision} onChange={(event) => filters.change({ [`${side}v`]: event.target.value })}>
               {versions(side).map((version) => <option key={version.revision} value={version.revision}>{version.revision} · {formatDate(version.updatedAt, language)}</option>)}
             </select>
           )}

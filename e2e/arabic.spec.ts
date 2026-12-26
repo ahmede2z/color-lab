@@ -43,6 +43,7 @@ test('PRD workflows A to E, entirely in Arabic', async ({ page, url, api }) => {
 
   // C: adjusted for another fabric.
   await main.getByRole('button', { name: 'تعديل لقماش آخر' }).click()
+  await expect(main.getByText('معدّلة من')).toBeVisible()
   await field('القماش أو الخامة المطبوعة (Substrate)').fill('بوليستر')
   await main.getByRole('button', { name: 'إضافة إلى الأقمشة' }).click()
   await expect(main.getByRole('button', { name: 'إضافة إلى الأقمشة' })).toHaveCount(0)

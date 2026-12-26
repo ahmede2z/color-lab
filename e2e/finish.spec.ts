@@ -41,6 +41,7 @@ test('search protects unsaved work and survives a damaged file', async ({ page, 
   await box.fill('good')
   await box.press('Enter')
   await page.getByRole('dialog').getByRole('button', { name: 'Stay' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Typed')
   await box.press('Enter')
   await page.getByRole('dialog').getByRole('button', { name: 'Leave without saving' }).click()
@@ -84,6 +85,8 @@ test('the preparation sheet shows the saved recipe and prints without menus', as
   const { id } = await api.add('recipes', recipe('Orange', { preparationNotes: 'Stir slowly' }))
   await page.goto(`${url}/recipes/${id}`)
   await page.getByRole('button', { name: 'Preparation sheet' }).click()
+  // The recipe has the same heading, so wait for something only the sheet has.
+  await expect(page.getByRole('button', { name: 'Print' })).toBeVisible()
   await expect(heading(page)).toHaveText('Orange')
   const base = page.getByRole('row').filter({ hasText: 'Base' })
   await expect(base).toContainText('940.00 g')
@@ -123,5 +126,26 @@ test('values in the other language stay beside their labels', async ({ page, url
       return range.getBoundingClientRect().right
     }))
     expect(Math.abs(label! - value!), address).toBeLessThan(3)
+  }
+})
+
+test('fast typing in a search box loses nothing on a slow computer', async ({ page, url, api }) => {
+  test.slow()
+  await api.english()
+  await Promise.all(Array.from({ length: 60 }, (_, i) => api.add('recipes', recipe(`Orange pigment ${i}`))))
+  const browser = await page.context().newCDPSession(page)
+  for (const [address, area] of [['/recipes', 'main'], ['/search?q=', 'banner']] as const) {
+    await page.goto(url + address)
+    const box = page.getByRole(area).getByRole('searchbox')
+    await box.click()
+    await browser.send('Emulation.setCPUThrottlingRate', { rate: 8 })
+    const typed = [...'orange pigment 14'].map(async (letter, i) => {
+      await new Promise((resolve) => setTimeout(resolve, i * 80))
+      await page.keyboard.type(letter)
+    })
+    await Promise.all(typed)
+    await browser.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+    await expect(page.getByRole('main').getByRole('link', { name: /^Orange pigment/ })).toHaveText(['Orange pigment 14'])
+    await expect(box).toHaveValue('orange pigment 14')
   }
 })
