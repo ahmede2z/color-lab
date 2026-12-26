@@ -50,7 +50,8 @@ Every record has its own fields and these:
 | `createdAt`, `updatedAt` | Date and time in UTC. |
 
 - **Text and codes** are saved exactly as typed.
-- **Links** to other records hold the `id` and the name at that time. Renaming or deleting the other record does not change them.
+- **`supplierId`** in materials, fabrics and documents holds only the supplier's `id`, or `null`. The name is in `suppliers`. If the supplier was deleted, its record is in `deleted/suppliers`.
+- **Other links** to records hold the `id` and the name at that time. Renaming or deleting the other record does not change that name. The `id` is `null` when the name does not belong to a saved record.
 - **Colors** in `references` are approximate on-screen colors, not measurements.
 
 ### Recipes

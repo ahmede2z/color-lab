@@ -1,3 +1,4 @@
+import type { Socket } from 'node:net'
 import { Readable } from 'node:stream'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 
@@ -82,9 +83,27 @@ function isGated({ method, routeOptions: { url } }: FastifyRequest): boolean {
 export function gateRequests(app: FastifyInstance, gate: Gate) {
   type Visit = { leave: () => void; isWorking: boolean; isAnswered: boolean; sending: Set<Readable> }
   const visits = new WeakMap<FastifyRequest, Visit>()
+  /** The visits of each connection. One listener serves them all, because a connection carries many requests. */
+  const connections = new WeakMap<Socket, Set<Visit>>()
 
   function leaveWhenDone(visit: Visit) {
     if (visit.isAnswered && !visit.isWorking && !visit.sending.size) visit.leave()
+  }
+  /** An answer queued behind another one on its connection never hears that the connection closed. */
+  function followConnection(socket: Socket, visit: Visit): Set<Visit> {
+    let open = connections.get(socket)
+    if (!open) {
+      const added = open = new Set()
+      connections.set(socket, added)
+      socket.once('close', () => {
+        for (const cutOff of added) {
+          cutOff.isAnswered = true
+          for (const file of cutOff.sending) file.destroy()
+          leaveWhenDone(cutOff)
+        }
+      })
+    }
+    return open.add(visit)
   }
   function answered(request: FastifyRequest) {
     const visit = visits.get(request)
@@ -96,17 +115,26 @@ export function gateRequests(app: FastifyInstance, gate: Gate) {
   app.addHook('onRequest', async (request, reply) => {
     if (!isGated(request)) return
     const leave = await gate.enter()
-    if (reply.raw.destroyed) {
+    const { socket } = request.raw
+    if (reply.raw.destroyed || socket.destroyed) {
       // The browser went away while this waited, so it is not carried out.
       leave()
       return reply.hijack()
     }
-    visits.set(request, { leave, isWorking: true, isAnswered: false, sending: new Set() })
+    const visit: Visit = {
+      leave: () => {
+        open.delete(visit)
+        leave()
+      },
+      isWorking: true, isAnswered: false, sending: new Set(),
+    }
+    const open = followConnection(socket, visit)
+    visits.set(request, visit)
     reply.raw.once('close', () => answered(request))
   })
 
   // Every request that started gets here, also after an error or when the browser has gone.
-  app.addHook('onSend', async (request, _reply, payload) => {
+  app.addHook('onSend', async (request, _reply, payload: unknown) => {
     const visit = visits.get(request)
     if (!visit) return
     visit.isWorking = false
@@ -116,6 +144,11 @@ export function gateRequests(app: FastifyInstance, gate: Gate) {
         visit.sending.delete(payload)
         leaveWhenDone(visit)
       })
+      if (request.raw.socket.destroyed) {
+        // Nobody is left to send it to, and a queued answer would never close the file.
+        payload.destroy()
+        return null
+      }
     }
     leaveWhenDone(visit)
   })

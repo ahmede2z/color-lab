@@ -1,6 +1,6 @@
 import { cp, mkdtemp, readdir, rename, writeFile } from 'node:fs/promises'
 import { get as httpGet, type IncomingMessage } from 'node:http'
-import { connect, type AddressInfo } from 'node:net'
+import { connect, type AddressInfo, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -96,13 +96,28 @@ function sendRaw(port: number, method: string, url: string, body: string, header
 }
 const json = 'Content-Type: application/json\r\n'
 
-/** Uploads 20 MB and reads only the first part of it. */
-async function startReading() {
+/** Sends several requests at once on one connection, without waiting for the answers. */
+function sendTogether(port: number, requests: { method: string; url: string; body?: string }[]) {
+  const socket = connect(port, '127.0.0.1')
+  socket.on('error', () => {})
+  socket.write(requests.map(({ method, url, body = '' }) =>
+    `${method} /api/${url} HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nContent-Length: ${Buffer.byteLength(body)}\r\n${body && json}\r\n${body}`).join(''))
+  return socket
+}
+
+/** Uploads 20 MB and returns the address of the file. */
+async function uploadLarge(): Promise<string> {
   const { body } = await app.inject({
     method: 'POST', url: '/api/documents', payload: Buffer.alloc(20 * 1024 * 1024, 7),
     headers: { host, 'content-type': 'application/octet-stream', 'x-file-name': 'large.pdf' },
   })
-  const url = `http://127.0.0.1:${await listen()}/api/documents/${JSON.parse(body).id}/files/1`
+  return `documents/${JSON.parse(body).id}/files/1`
+}
+
+/** Uploads 20 MB and reads only the first part of it. */
+async function startReading() {
+  const file = await uploadLarge()
+  const url = `http://127.0.0.1:${await listen()}/api/${file}`
   const response = await new Promise<IncomingMessage>((resolve, reject) => httpGet(url, resolve).on('error', reject))
   response.on('error', () => {})
   await new Promise<void>((resolve) => response.once('data', () => { response.pause(); resolve() }))
@@ -198,6 +213,63 @@ test('a cancelled upload lets a restore go on', async () => {
   uploading.destroy()
   expect(await result).toMatchObject(restored)
   expect(await documents()).toHaveLength(1)
+})
+
+test.each(['recipes', 'file'])('answers (%s) still queued behind another one do not hold up a backup after the connection is cut', async (kind) => {
+  await app.close()
+  app = buildApp({ dataDir, waitLimit: 2000 })
+  const file = await uploadLarge()
+  const get = (url: string) => ({ method: 'GET', url })
+  const queued = get(kind === 'file' ? file : 'recipes')
+  // Nobody reads the large file, so the two answers after it never get their turn.
+  const connection = sendTogether(await listen(), [get(file), queued, queued])
+  await delay(200)
+  expect(await pending(send('POST', 'backups'))).toBe('pending')
+  connection.destroy()
+  expect((await send('POST', 'backups')).status).toBe(201)
+})
+
+test('requests sent together and abandoned while a restore runs are not carried out', async () => {
+  const name = await makeBackup()
+  const port = await listen()
+  const moving = holdMove()
+  const result = restore(name)
+  await moving.reached
+  const create = { method: 'POST', url: 'suppliers', body: JSON.stringify(supplier) }
+  const connection = sendTogether(port, [create, create, create])
+  await delay(50)
+  connection.destroy()
+  await delay(50)
+  moving.go()
+  expect(await result).toMatchObject(restored)
+  expect((await send('POST', 'backups')).status).toBe(201)
+  expect((await send('GET', 'suppliers')).body.records).toHaveLength(1)
+})
+
+test('many requests on one connection do not collect listeners', async () => {
+  const warnings: Error[] = []
+  const collect = (warning: Error) => warnings.push(warning)
+  process.on('warning', collect)
+  try {
+    const port = await listen()
+    const accepted = new Promise<Socket>((resolve) => app.server.once('connection', resolve))
+    const connection = sendTogether(port, Array(30).fill({ method: 'GET', url: 'settings' }))
+    const socket = await accepted
+    let answers = ''
+    connection.on('data', (part) => { answers += part })
+    const count = () => answers.split('HTTP/1.1 200').length - 1
+    await expect.poll(count).toBe(30)
+    const listeners = socket.listenerCount('close')
+    for (let sent = 31; sent <= 60; sent++) {
+      connection.write(`GET /api/settings HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\n\r\n`)
+      await expect.poll(count, { interval: 2 }).toBe(sent)
+    }
+    expect(socket.listenerCount('close')).toBe(listeners)
+    expect(warnings).toEqual([])
+    connection.destroy()
+  } finally {
+    process.off('warning', collect)
+  }
 })
 
 test('a request cut off in the middle of its text lets a restore go on', async () => {

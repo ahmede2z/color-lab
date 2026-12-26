@@ -1,3 +1,4 @@
+import { connect, type AddressInfo } from 'node:net'
 import { Readable } from 'node:stream'
 import { setTimeout as delay } from 'node:timers/promises'
 import Fastify from 'fastify'
@@ -115,5 +116,34 @@ test('a request stays inside until the file it sent is closed', async () => {
   expect(log).toEqual([])
   closing.resolve()
   await result
+  await app.close()
+})
+
+test('files that are ready only after the connection was cut are closed', async () => {
+  const app = Fastify()
+  gateRequests(app, gate)
+  const ready = Promise.withResolvers<void>()
+  const files: Readable[] = []
+  let asked = 0
+  app.get('/api/file', async () => {
+    asked++
+    await ready.promise
+    const file = new Readable({ read() {} })
+    files.push(file)
+    return file
+  })
+  await app.listen({ host: '127.0.0.1', port: 0 })
+  const connection = connect((app.server.address() as AddressInfo).port, '127.0.0.1')
+  const cut = new Promise((resolve) => app.server.once('connection', (socket) => socket.once('close', resolve)))
+  connection.write('GET /api/file HTTP/1.1\r\nHost: localhost\r\n\r\n'.repeat(2))
+  await expect.poll(() => asked).toBe(2)
+  connection.destroy()
+  await cut
+  const result = work('restore')
+  await delay(20)
+  expect(log).toEqual([])
+  ready.resolve()
+  await result
+  expect(files.map((file) => file.closed)).toEqual([true, true])
   await app.close()
 })
