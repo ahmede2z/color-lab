@@ -16,29 +16,38 @@ const isId = (text: string) => z.uuid().safeParse(text).success
 
 /**
  * Saves one type of record under the data folder.
- * Recipes are folders holding `current.json` and every saved version. Other records are single files.
+ * Recipes and documents are folders, because they hold more than one file. Other records are single files.
  */
 export class RecordStore<K extends CollectionName> {
   readonly name: K
   readonly #dataDir: string
-  readonly #versioned: boolean
+  /** The record's file name inside its folder, or null when the record is a single file. */
+  readonly #inFolder: string | null
+  readonly #keep: (current: RecordData[K]) => Partial<RecordData[K]>
   readonly #schema: z.ZodType<Stored<RecordData[K]>>
   #queue: Promise<unknown> = Promise.resolve()
 
-  constructor(dataDir: string, name: K) {
+  /** `keep` returns the parts of a saved record that an update must not change. */
+  constructor(dataDir: string, name: K, keep: (current: RecordData[K]) => Partial<RecordData[K]> = () => ({})) {
     this.name = name
     this.#dataDir = dataDir
-    this.#versioned = name === 'recipes'
+    this.#keep = keep
+    this.#inFolder = name === 'recipes' ? 'current.json' : name === 'documents' ? 'record.json' : null
     this.#schema = collections[name].extend(metaSchema.shape) as unknown as z.ZodType<Stored<RecordData[K]>>
   }
 
   /** The file or folder that is this record. */
   #entry(folder: string, id: string) {
-    return `${folder}/${id}${this.#versioned ? '' : '.json'}`
+    return `${folder}/${id}${this.#inFolder ? '' : '.json'}`
+  }
+
+  /** The folder of a recipe or document. */
+  folderOf(id: string) {
+    return path.join(this.#dataDir, this.#entry(this.name, id))
   }
 
   #fileFor(folder: string, id: string) {
-    return this.#entry(folder, id) + (this.#versioned ? '/current.json' : '')
+    return this.#entry(folder, id) + (this.#inFolder ? `/${this.#inFolder}` : '')
   }
 
   #readFile(file: string) {
@@ -57,11 +66,11 @@ export class RecordStore<K extends CollectionName> {
   }
 
   async #write(record: Stored<RecordData[K]>) {
-    const entry = path.join(this.#dataDir, this.#entry(this.name, record.id))
-    if (!this.#versioned) return writeJsonAtomic(entry, record)
     // The version goes first: if this is interrupted, the current recipe is still the earlier, complete one.
-    await writeJsonAtomic(path.join(entry, 'versions', `${String(record.revision).padStart(4, '0')}.json`), record)
-    await writeJsonAtomic(path.join(entry, 'current.json'), record)
+    if (this.name === 'recipes') {
+      await writeJsonAtomic(path.join(this.folderOf(record.id), 'versions', `${String(record.revision).padStart(4, '0')}.json`), record)
+    }
+    await writeJsonAtomic(path.join(this.#dataDir, this.#fileFor(this.name, record.id)), record)
   }
 
   async #readAll(folder: string): Promise<RecordList<RecordData[K]>> {
@@ -69,7 +78,7 @@ export class RecordStore<K extends CollectionName> {
       if (errorCode(error) === 'ENOENT') return []
       throw error
     })
-    const ids = names.map((name) => (this.#versioned ? name : name.replace(/\.json$/, ''))).filter(isId)
+    const ids = names.map((name) => (this.#inFolder ? name : name.replace(/\.json$/, ''))).filter(isId)
     return this.#readFiles(ids.map((id) => this.#fileFor(folder, id)))
   }
 
@@ -114,21 +123,26 @@ export class RecordStore<K extends CollectionName> {
     return { records: records.toSorted((a, b) => b.revision - a.revision), damagedFiles }
   }
 
-  create(data: RecordData[K]) {
+  create(data: RecordData[K], id: string = randomUUID()) {
     return this.#change(async () => {
       const now = new Date().toISOString()
-      const record = { ...data, id: randomUUID(), revision: 1, createdAt: now, updatedAt: now }
+      const record = { ...data, id, revision: 1, createdAt: now, updatedAt: now }
       await this.#write(record)
       return record
     })
   }
 
   update(id: string, revision: number, data: RecordData[K]) {
+    return this.revise(id, revision, (current) => ({ ...data, ...this.#keep(current) }))
+  }
+
+  /** Changes a record using what is saved now. Nothing else can change it in between. */
+  revise(id: string, revision: number, next: (current: RecordData[K]) => RecordData[K] | Promise<RecordData[K]>) {
     return this.#change(async () => {
       const current = await this.get(id)
       if (current.revision !== revision) throw new ConflictError()
       const record = {
-        ...data, id, revision: revision + 1, createdAt: current.createdAt, updatedAt: new Date().toISOString(),
+        ...(await next(current)), id, revision: revision + 1, createdAt: current.createdAt, updatedAt: new Date().toISOString(),
       }
       await this.#write(record)
       return record

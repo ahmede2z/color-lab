@@ -106,7 +106,10 @@ export function useRecordForm<K extends CollectionName, Draft extends object>(op
     </>
   )
 
-  return { draft, setDraft, change, dirty, save, saved, justSaved, problem, dialogs, askToDelete: () => setAskDelete(true) }
+  /** Takes over a newer saved record without touching what is being typed. */
+  const adopt = (record: Stored<RecordData[K]>) => setSaved(record)
+
+  return { adopt, draft, setDraft, change, dirty, save, saved, justSaved, problem, dialogs, askToDelete: () => setAskDelete(true) }
 }
 
 type Form = Pick<ReturnType<typeof useRecordForm>, 'dirty' | 'saved' | 'justSaved' | 'problem' | 'dialogs' | 'askToDelete'>

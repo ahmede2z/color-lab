@@ -89,12 +89,43 @@ export const recipeSchema = z.object({
 })
 export type RecipeData = z.infer<typeof recipeSchema>
 
+/** Suggested categories. Anything else in the field is the user's own wording. */
+export const documentCategories = ['colorant', 'paste', 'chemical', 'supplier', 'specification', 'color-standard', 'notes'] as const
+
+/** The record types a document can be connected to. */
+export const linkableCollections = ['materials', 'suppliers', 'recipes', 'references', 'fabrics'] as const
+export type LinkableCollection = (typeof linkableCollections)[number]
+
+export const MAX_FILE_BYTES = 100 * 1024 * 1024
+
+export const documentSchema = z.object({
+  title: requiredText,
+  category: z.string(),
+  supplierId: z.uuid().nullable(),
+  /** The document's own date or version, as printed on it. */
+  edition: z.string(),
+  description: z.string(),
+  tags: z.array(z.string()),
+  notes: z.string(),
+  links: z.array(z.object({ collection: z.enum(linkableCollections), id: z.uuid(), name: z.string() })),
+  /** Every file this document has had, oldest first. Only the helper changes this. */
+  files: z.array(z.object({
+    number: z.number().int().positive(),
+    name: z.string(),
+    size: z.number().int().nonnegative(),
+    uploadedAt: z.iso.datetime(),
+  })),
+})
+export type DocumentData = z.infer<typeof documentSchema>
+export type DocumentLink = DocumentData['links'][number]
+
 export const collections = {
   recipes: recipeSchema,
   materials: materialSchema,
   suppliers: supplierSchema,
   references: referenceSchema,
   fabrics: fabricSchema,
+  documents: documentSchema,
 }
 export type CollectionName = keyof typeof collections
 export type RecordData = { [K in CollectionName]: z.infer<(typeof collections)[K]> }

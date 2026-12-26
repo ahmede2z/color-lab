@@ -13,6 +13,7 @@ import { Swatch } from '../ui/color.tsx'
 import { Dialog } from '../ui/Dialog.tsx'
 import { ChoiceField, Field, SuggestInput, TextField } from '../ui/fields.tsx'
 import { LinkField } from '../ui/LinkField.tsx'
+import { DocumentPanel } from '../ui/DocumentPanel.tsx'
 import { DamagedFiles, LoadStatus } from '../ui/Status.tsx'
 import { RecordHeader, useRecordForm } from '../ui/useRecordForm.tsx'
 import { useLoad } from '../useLoad.ts'
@@ -213,6 +214,9 @@ function RecipeForm({ kind, record, original, adjusting, start, recipes, choices
       </section>
 
       <Results draft={draft} onChange={change} />
+      {form.saved && (
+        <DocumentPanel collection="recipes" record={form.saved} materials={draft.ingredients.map((line) => line.material)} />
+      )}
       {form.saved && <Versions recipe={form.saved} recipes={recipes} />}
 
       {confirming && (

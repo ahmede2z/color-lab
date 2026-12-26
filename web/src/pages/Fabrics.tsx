@@ -7,6 +7,7 @@ import { getRecord, listRecords } from '../api.ts'
 import { useI18n } from '../i18n.tsx'
 import { TextField } from '../ui/fields.tsx'
 import { SearchBox, useFilters } from '../ui/SearchBox.tsx'
+import { DocumentPanel } from '../ui/DocumentPanel.tsx'
 import { DamagedFiles, LoadStatus } from '../ui/Status.tsx'
 import { RecordHeader, useRecordForm } from '../ui/useRecordForm.tsx'
 import { useSupplierField } from '../ui/useSupplierField.ts'
@@ -123,6 +124,7 @@ function FabricForm({ record, fabrics, suppliers, recipes }: {
         <TextField multiline label={t('fabricCharacteristics')} value={draft.characteristics} onChange={(characteristics) => change({ characteristics })} />
         <TextField multiline label={t('fabricNotes')} value={draft.notes} onChange={(notes) => change({ notes })} />
       </div>
+      {record && <DocumentPanel collection="fabrics" record={record} />}
       {record && (
         <>
           <section>

@@ -6,6 +6,7 @@ import { getRecord, listRecords } from '../api.ts'
 import { useI18n } from '../i18n.tsx'
 import { TextField } from '../ui/fields.tsx'
 import { SearchBox, useFilters } from '../ui/SearchBox.tsx'
+import { DocumentPanel } from '../ui/DocumentPanel.tsx'
 import { DamagedFiles, LoadStatus } from '../ui/Status.tsx'
 import { RecordHeader, useRecordForm } from '../ui/useRecordForm.tsx'
 import { useLoad } from '../useLoad.ts'
@@ -87,6 +88,7 @@ function SupplierForm({ record, materials, fabrics }: {
         <TextField multiline label={t('contact')} value={draft.contact} onChange={(contact) => change({ contact })} />
         <TextField multiline label={t('notes')} value={draft.notes} onChange={(notes) => change({ notes })} />
       </div>
+      {record && <DocumentPanel collection="suppliers" record={record} />}
       {supplied.length > 0 && (
         <section>
           <h2>{t('supplierMaterials')}</h2>

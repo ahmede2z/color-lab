@@ -1,4 +1,4 @@
-import type { CollectionName, DeletedList, RecordData, RecordList, Stored } from '../../shared/records.ts'
+import type { CollectionName, DeletedList, DocumentData, RecordData, RecordList, Stored } from '../../shared/records.ts'
 import type { Settings, SettingsChange, SettingsResponse } from '../../shared/settings.ts'
 
 export class ApiError extends Error {
@@ -43,3 +43,16 @@ export const updateRecord = <K extends CollectionName>(name: K, id: string, revi
 export const deleteRecord = (name: CollectionName, id: string) => send('DELETE', `/api/${name}/${id}`)
 export const listDeleted = () => request<DeletedList>('/api/deleted')
 export const restoreRecord = (name: CollectionName, id: string) => send('POST', `/api/deleted/${name}/${id}/restore`)
+
+const fileHeaders = (file: File) => ({
+  'content-type': 'application/octet-stream',
+  // Headers cannot carry Arabic letters, so the name is encoded.
+  'x-file-name': encodeURIComponent(file.name),
+})
+export const uploadDocument = (file: File) =>
+  request<Stored<DocumentData>>('/api/documents', { method: 'POST', headers: fileHeaders(file), body: file })
+export const replaceFile = (id: string, revision: number, file: File) =>
+  request<Stored<DocumentData>>(`/api/documents/${id}/files`, {
+    method: 'POST', headers: { ...fileHeaders(file), 'x-revision': String(revision) }, body: file,
+  })
+export const fileAddress = (id: string, number: number) => `/api/documents/${id}/files/${number}`

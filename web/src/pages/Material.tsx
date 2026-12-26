@@ -6,6 +6,7 @@ import { getRecord, listRecords } from '../api.ts'
 import { useI18n } from '../i18n.tsx'
 import { categoryChoices } from '../labels.ts'
 import { ChoiceField, TextField } from '../ui/fields.tsx'
+import { DocumentPanel } from '../ui/DocumentPanel.tsx'
 import { LoadStatus } from '../ui/Status.tsx'
 import { RecordHeader, useRecordForm } from '../ui/useRecordForm.tsx'
 import { useSupplierField } from '../ui/useSupplierField.ts'
@@ -86,6 +87,7 @@ function MaterialForm({ record, materials, suppliers, recipes }: Props) {
         <TextField multiline label={t('characteristics')} value={draft.characteristics} onChange={(characteristics) => change({ characteristics })} />
         <TextField multiline label={t('materialNotes')} value={draft.notes} onChange={(notes) => change({ notes })} />
       </div>
+      {record && <DocumentPanel collection="materials" record={record} />}
       {record && (
         <section>
           <h2>{t('usedInRecipes')}</h2>

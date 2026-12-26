@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { collections, type CollectionName, type DeletedList, type RecordData } from '../shared/records.ts'
+import { addDocumentFiles, documentStore } from './documents.ts'
 import { RecordStore } from './records.ts'
 
 const revisionSchema = z.object({ revision: z.number().int().positive(), data: z.unknown() })
@@ -11,14 +12,16 @@ export function addRecordRoutes(app: FastifyInstance, dataDir: string) {
   const stores: RecordStore<CollectionName>[] = []
 
   function addCollection<K extends CollectionName>(name: K) {
-    const store = new RecordStore(dataDir, name)
+    // Documents have their own store, because their file list must survive every edit.
+    const store = (name === 'documents' ? documentStore(dataDir) : new RecordStore(dataDir, name)) as RecordStore<K>
     stores.push(store as unknown as RecordStore<CollectionName>)
     const parse = (data: unknown) => collections[name].parse(data) as RecordData[K]
     const url = `/api/${name}`
 
     app.get(url, () => store.list())
     app.get<Params>(`${url}/:id`, (request) => store.get(request.params.id))
-    app.post(url, async (request, reply) => reply.code(201).send(await store.create(parse(request.body))))
+    if (name === 'documents') addDocumentFiles(app, store as unknown as RecordStore<'documents'>)
+    else app.post(url, async (request, reply) => reply.code(201).send(await store.create(parse(request.body))))
     app.put<Params>(`${url}/:id`, (request) => {
       const { revision, data } = revisionSchema.parse(request.body)
       return store.update(request.params.id, revision, parse(data))

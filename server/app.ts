@@ -4,6 +4,7 @@ import fastifyStatic from '@fastify/static'
 import Fastify, { type FastifyInstance } from 'fastify'
 import { ZodError } from 'zod'
 import { settingsChangeSchema, type SettingsResponse } from '../shared/settings.ts'
+import { FileMissingError, TooLargeError } from './documents.ts'
 import { DamagedFileError } from './files.ts'
 import { addRecordRoutes } from './record-routes.ts'
 import { NotFoundError } from './records.ts'
@@ -31,6 +32,8 @@ export function buildApp({ dataDir, webDir, allowedOrigins = [] }: AppOptions): 
 
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof ZodError) return reply.code(400).send({ error: 'invalid' })
+    if (error instanceof TooLargeError) return reply.code(413).send({ error: 'too-large' })
+    if (error instanceof FileMissingError) return reply.code(404).send({ error: 'file-missing' })
     if (error instanceof NotFoundError) return reply.code(404).send({ error: 'not-found' })
     if (error instanceof ConflictError) return reply.code(409).send({ error: 'conflict' })
     if (error instanceof DamagedFileError) {

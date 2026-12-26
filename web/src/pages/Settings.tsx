@@ -44,7 +44,7 @@ export function Settings() {
 
 const collectionNames: Record<CollectionName, StringKey> = {
   recipes: 'kindRecipe', materials: 'kindMaterial', suppliers: 'kindSupplier',
-  references: 'kindReference', fabrics: 'kindFabric',
+  references: 'kindReference', fabrics: 'kindFabric', documents: 'kindDocument',
 }
 
 function DeletedItems() {

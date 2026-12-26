@@ -1,8 +1,10 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useState, type ComponentType } from 'react'
 import { createBrowserRouter, Navigate, RouterProvider, useParams } from 'react-router'
 import { I18nProvider, useI18n } from './i18n.tsx'
 import { Layout } from './Layout.tsx'
 import { Compare } from './pages/Compare.tsx'
+import { DocumentPage } from './pages/Document.tsx'
+import { Documents } from './pages/Documents.tsx'
 import { FabricPage, Fabrics } from './pages/Fabrics.tsx'
 import { History } from './pages/History.tsx'
 import { Home } from './pages/Home.tsx'
@@ -13,14 +15,12 @@ import { RecipeLibrary, RecipeSection } from './pages/Recipes.tsx'
 import { ReferencePage, References } from './pages/References.tsx'
 import { Settings } from './pages/Settings.tsx'
 import { SupplierPage, Suppliers } from './pages/Suppliers.tsx'
-import { Upcoming } from './pages/Upcoming.tsx'
 import { VersionPage } from './pages/Version.tsx'
-import { sections } from './sections.ts'
 import { Welcome } from './Welcome.tsx'
 
 /** Gives every record its own fresh screen, so nothing typed for one can appear in another. */
-function PerRecord({ page: Page }: { page: typeof MaterialPage }) {
-  const { id = null } = useParams()
+function PerRecord({ page: Page }: { page: ComponentType<{ id: string }> }) {
+  const { id = '' } = useParams()
   return <Page key={id} id={id} />
 }
 
@@ -48,12 +48,11 @@ const router = createBrowserRouter([
       { path: '/fabrics', element: <Fabrics /> },
       { path: '/fabrics/new', element: <FabricPage id={null} /> },
       { path: '/fabrics/:id', element: <PerRecord page={FabricPage} /> },
+      { path: '/documents', element: <Documents /> },
+      { path: '/documents/:id', element: <PerRecord page={DocumentPage} /> },
       { path: '/history', element: <History /> },
       { path: '/compare', element: <Compare /> },
       { path: '/settings', element: <Settings /> },
-      ...sections.filter((section) => section.stage).map((section) => (
-        { path: section.path, element: <Upcoming section={section} /> }
-      )),
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },

@@ -9,6 +9,7 @@ import { systemNames } from '../labels.ts'
 import { ColorField, readColor, Swatch } from '../ui/color.tsx'
 import { Field, TextField } from '../ui/fields.tsx'
 import { SearchBox, useFilters } from '../ui/SearchBox.tsx'
+import { DocumentPanel } from '../ui/DocumentPanel.tsx'
 import { DamagedFiles, LoadStatus } from '../ui/Status.tsx'
 import { RecordHeader, useRecordForm } from '../ui/useRecordForm.tsx'
 import { useLoad } from '../useLoad.ts'
@@ -126,6 +127,7 @@ function ReferenceForm({ record, references, recipes }: {
         <ColorField value={draft.color} onChange={(color) => change({ color })} />
         <TextField multiline label={t('notes')} value={draft.notes} onChange={(notes) => change({ notes })} />
       </div>
+      {record && <DocumentPanel collection="references" record={record} />}
       {record && (
         <section>
           <h2>{t('colorRecipes')}</h2>
