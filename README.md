@@ -38,3 +38,9 @@ This creates `release/ColorLab/` and `release/ColorLab.zip`. The zip includes it
 ## Website
 
 `site/` holds the public page in Arabic (`index.html`) and English (`en/index.html`). A change to it on `main` is published to GitHub Pages. Its download button always gives the `ColorLab.zip` of the latest release.
+
+## Publish a release
+
+1. Create a draft release on GitHub with a new tag, such as `v0.2.0`.
+2. In Actions, run **Release ZIP** and enter that tag. It runs every test on Windows and attaches `ColorLab.zip` to the draft.
+3. Publish the draft.
