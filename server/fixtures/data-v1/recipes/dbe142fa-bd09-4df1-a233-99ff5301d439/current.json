@@ -1,0 +1,65 @@
+{
+  "kind": "paste",
+  "name": "Orange transparent (fabric adjustment)",
+  "reference": "",
+  "target": {
+    "id": "5a2300a8-230a-47c2-95ff-e64c35f35e69",
+    "name": "021 C"
+  },
+  "fabric": {
+    "id": null,
+    "name": "Polyester"
+  },
+  "pasteType": "transparent-water-based",
+  "linkedPaste": {
+    "id": null,
+    "name": ""
+  },
+  "entry": "weight",
+  "unit": "g",
+  "batch": 1000,
+  "fillKey": null,
+  "ingredients": [
+    {
+      "key": "base",
+      "material": {
+        "id": "ace1d4c6-4183-40c4-ac30-3d070a3032f4",
+        "name": "Transparent base",
+        "supplier": "Nile Textile Chemicals",
+        "code": "TB-1"
+      },
+      "role": "base",
+      "quantity": 940,
+      "note": ""
+    },
+    {
+      "key": "red",
+      "material": {
+        "id": "22ba4063-d7dd-4f21-bf22-807cfdf7b6cd",
+        "name": "أحمر 021",
+        "supplier": "Nile Textile Chemicals",
+        "code": "R-021"
+      },
+      "role": "colorant",
+      "quantity": 60,
+      "note": ""
+    }
+  ],
+  "application": "Screen printing",
+  "preparationNotes": "Stir the base before adding the color.",
+  "results": [],
+  "origin": {
+    "id": "0ad3baaf-3681-465b-8b48-cf71380a8939",
+    "revision": 2,
+    "name": "Orange transparent"
+  },
+  "adjustment": {
+    "fromFabric": "Cotton jersey",
+    "change": "More colorant",
+    "reason": "Polyester takes the color less"
+  },
+  "id": "dbe142fa-bd09-4df1-a233-99ff5301d439",
+  "revision": 1,
+  "createdAt": "2026-12-26T17:07:27.106Z",
+  "updatedAt": "2026-12-26T17:07:27.106Z"
+}
