@@ -1,19 +1,33 @@
 import { Search } from 'lucide-react'
 import { useSearchParams } from 'react-router'
 import { useI18n } from '../i18n.tsx'
+import { useAddressValue } from './useAddressValue.ts'
 
 /** Keeps filters in the page address, so the Back button returns to the same list. */
 export function useFilters() {
   const [params, setParams] = useSearchParams()
+  const { shown, send } = useAddressValue(params.toString())
+  const current = new URLSearchParams(shown)
+
+  function show(next: URLSearchParams) {
+    send(next.toString())
+    setParams(next, { replace: true })
+  }
+  /** Changes several filters together. An empty text removes a filter. */
+  function change(part: Record<string, string>) {
+    const next = new URLSearchParams(shown)
+    for (const [name, value] of Object.entries(part)) {
+      if (value) next.set(name, value)
+      else next.delete(name)
+    }
+    show(next)
+  }
   return {
-    get: (name: string) => params.get(name) ?? '',
-    set: (name: string, value: string) => setParams((current) => {
-      if (value) current.set(name, value)
-      else current.delete(name)
-      return current
-    }, { replace: true }),
-    clear: () => setParams({}, { replace: true }),
-    active: params.size > 0,
+    get: (name: string) => current.get(name) ?? '',
+    set: (name: string, value: string) => change({ [name]: value }),
+    change,
+    clear: () => show(new URLSearchParams()),
+    active: current.size > 0,
   }
 }
 
