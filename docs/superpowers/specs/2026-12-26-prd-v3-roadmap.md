@@ -1,8 +1,8 @@
 # ColorLab PRD v3 roadmap
 
-Status: proposal, waiting for the owner's review. No code has been changed.
+Status: stage 6 is built and released as 0.2.0. Stage 7 is planned.
 
-Source: the client's PRD version 3.0. Stage 6, Task 1 puts it in `docs/PRD.md`. Section numbers below refer to it.
+Source: the client's PRD version 3.0. It is in `docs/PRD.md`. Section numbers below refer to it.
 
 Items marked **(call)** are engineering recommendations, not client requirements.
 
@@ -29,7 +29,7 @@ v0.1.0 breaks the new precision rule (15.9, 18.14), and one case changes data:
 - 0.004 g is shown as `0.00 g`, and 0.0004 % as `0.000 %`.
 - Scaling 1000 g with a 0.01 g dose to a 1 g batch turns the dose into `0`. Switching a 10 g batch from percentages to weights does the same to a 0.0001 % dose. Saving then stores the zero.
 
-Stage 6 fixes this first.
+Stage 6 fixed this.
 
 ## 2. Stages
 
@@ -38,7 +38,7 @@ The order follows PRD 19.1 to 19.6. Each stage gives the client something to use
 | Stage | Result for the client | PRD | Needs |
 |---|---|---|---|
 | **6. Protection and precision** | Small doses are always right. Backup, restore and export inside the app | 15.9, 15.16, 18.14, 18.15, 19.1 | Nothing. [Detailed plan](../plans/2026-12-26-stage-6-protection-and-precision.md) |
-| **7. Core records** | 16 paste systems, pigments and dyes, sourced technical values, fuller fabrics and references | 15.2 to 15.4, 15.6, 15.11 to 15.13, 19.2 | Stage 6, because it changes saved records |
+| **7. Core records** | 16 paste systems, pigments and dyes, sourced technical values, fuller fabrics and references | 15.2 to 15.4, 15.6, 15.11 to 15.13, 19.2 | Stage 6, because it changes saved records. [Detailed plan](../plans/2026-12-26-stage-7-core-records.md) |
 | **8. Practical formulation** | Paste Base module, both batch methods, both formulation modes | 15.5, 15.7 to 15.9, 19.3 | Stage 7 |
 | **9. References and Photoshop** | Pantone system chooser, ACO/ASE/CSV exchange, image sampling | 15.2, 15.14, 19.4 | Stage 7 |
 | **10. Trials and measurement** | Print trials, measured Lab, Delta E, target and formula previews side by side | 15.10, 15.15, 19.5 | Stages 7 and 8, and the color-difference decision |
@@ -80,7 +80,7 @@ ColorValue = Source & { key, space: 'lab' | 'rgb' | 'cmyk' | 'hex' | 'spectral',
 ```
 
 - `value` is the text as typed, so a range such as `7–8` is kept. It is read as a number only where it is used.
-- A record holds a list of values, so two sources that disagree are both kept and shown together with a "sources disagree" note. Nothing is averaged. A calculation uses only the value the user selected.
+- A record holds a list of values, so two sources that disagree are both kept and shown together with a "sources disagree" note. Nothing is averaged. A calculation uses only the value the user selected; that choice is added with the first calculation that needs one.
 - Values copied from a TDS start with `confirmed: false` and cannot feed a calculation until the user confirms them.
 - No automatic extraction from PDFs. The PRD requires review *where extraction is available*, not extraction itself.
 
@@ -88,8 +88,8 @@ ColorValue = Source & { key, space: 'lab' | 'rgb' | 'cmyk' | 'hex' | 'spectral',
 
 | Collection | Change | Stage |
 |---|---|---|
-| `pasteSystems` (new) | One settings record per system: constraints, opacity, coverage, process, curing, compatible materials, technical values. The 16 are built in; records exist only once edited. Users can add their own | 7 |
-| `materials` | `class: pigment \| dye \| ''`, chemistry, Colour Index, manufacturer, shade, compatible systems, available, approved, technical values, color values | 7 |
+| `pasteSystems` (new) | One settings record per system: constraints, opacity, coverage, process, curing, technical values. Compatible materials are stored on the material. The 16 are built in; records exist only once edited. Users can add their own | 7 |
+| `materials` | Pigment and Dye as separate categories with their own details, chemistry, Colour Index, manufacturer, shade, compatible systems, available, approved, technical values, color values | 7 |
 | `fabrics` | Substrate color group, finish, lot, construction, preparation, underbase, color values | 7 |
 | `references` | Systems `pantone-c`, `pantone-tcx`, `pantone-tpg` beside the existing three; color values | 7 |
 | `documents` | Kind (TDS, SDS, other); links to paste systems and trials | 7 |
@@ -151,7 +151,7 @@ Required by 18.18. "Test" names what must pass before the row counts as done.
 | 15.12 | Material properties | Free text | `materials` | 7 | Values saved with unit and source; none required |
 | 15.3, 18.9 | Source, status and rights; conflicts visible | None | `Source`, `TechnicalValue` | 7 | Two conflicting values both shown, none averaged |
 | 15.11, 18.11 | Substrate color, lot, finish, underbase | Partly | `fabrics` | 7 | Measured and estimated colors labeled differently |
-| 15.13 | TDS/SDS, confirmed values | Uploads done | `documents`, `TechnicalValue` | 7 | Unconfirmed value cannot be used in a calculation |
+| 15.13 | TDS/SDS, confirmed values | Uploads done | `documents`, `TechnicalValue` | 7 | A value shows whether it was checked; from the first calculation that uses values, an unchecked one cannot be used |
 | 15.7, 18.7 | Separate, blank paste base module | None | Recipe kind `base` | 8 | Workflow H; new base has no ingredients or ratios |
 | 15.8, 18.6 | Both batch methods, clear denominator | Total only | `calculate.ts` | 8 | 1,000 + 50 = 1,050; 1,000 total stays 1,000 |
 | 15.5, 18.5 | Both formulation modes | None | Recipe screen, `materials` | 8, 10, 11 | Unavailable material blocked in one mode, marked in the other |
@@ -180,7 +180,7 @@ Required by 18.18. "Test" names what must pass before the row counts as done.
 
 None of this blocks stages 6 to 9.
 
-1. English names for the 16 paste systems. Stage 7 will propose translations; the Arabic is fixed.
+1. English names for the 16 paste systems. The stage 7 plan proposes them; the Arabic is fixed. Does فواتح / غوامق mean light and dark fabrics, or light and dark shades?
 2. Agreement with the two formulation modes as described in section 3.
 3. Before stage 10: the color-difference method, illuminant and observer.
 4. Before stage 11: available materials and TDS files, the pilot systems, fabrics and shades, the accuracy target, and the spectrophotometer.
