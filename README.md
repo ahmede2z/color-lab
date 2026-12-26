@@ -34,3 +34,7 @@ npm run package
 ```
 
 This creates `release/ColorLab/` and `release/ColorLab.zip`. The zip includes its own copy of Node.js, so the user installs nothing. It never includes a `data` folder. License notices for all bundled software are collected into `app/THIRD-PARTY-LICENSES.txt`; the build stops if one is missing.
+
+## Website
+
+`site/` holds the public page in Arabic (`index.html`) and English (`en/index.html`). A change to it on `main` is published to GitHub Pages. Its download button always gives the `ColorLab.zip` of the latest release.
